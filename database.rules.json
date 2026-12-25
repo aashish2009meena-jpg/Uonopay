@@ -1,0 +1,52 @@
+{
+  "rules": {
+    "users": {
+      "$uid": {
+        "profile": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.hasChildren(['uid', 'username', 'phoneNumber', 'balance']) && newData.child('uid').isString() && newData.child('username').isString() && newData.child('balance').isNumber() && (data.exists() || newData.child('balance').val() === 51)"
+        },
+        "wallets": {
+          ".read": "auth != null && auth.uid === $uid",
+          "$walletId": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "!newData.exists() || (newData.hasChildren(['provider', 'mobileNumber', 'holderName', 'upiHandle']) && (newData.child('provider').val() === 'PhonePe' || newData.child('provider').val() === 'MobiKwik' || newData.child('provider').val() === 'Paytm'))"
+          }
+        },
+        "orders": {
+          ".read": "auth != null && auth.uid === $uid",
+          "$orderId": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "!newData.exists() || ((newData.child('status').val() === 'SETTLING' || newData.child('status').val() === 'COMPLETED' || newData.child('status').val() === 'CANCELLED') && (!data.exists() || data.child('status').val() === 'SETTLING'))"
+          }
+        },
+        "transactions": {
+          ".read": "auth != null && auth.uid === $uid",
+          "$txId": {
+            ".write": "auth != null && auth.uid === $uid"
+          }
+        },
+        "tasks": {
+          ".read": "auth != null && auth.uid === $uid",
+          "$taskId": {
+            ".write": "auth != null && auth.uid === $uid"
+          }
+        },
+        "teamMembers": {
+          ".read": "auth != null && auth.uid === $uid",
+          "$memberUid": {
+            ".write": "auth != null && (auth.uid === $uid || auth.uid === $memberUid)",
+            ".validate": "newData.hasChildren(['memberUid', 'memberUsername', 'tier', 'commissionEarned']) && (newData.child('tier').val() === 'A' || newData.child('tier').val() === 'B') && newData.child('commissionEarned').isNumber() && (!data.exists() || (newData.child('commissionEarned').val() >= data.child('commissionEarned').val() && (newData.child('commissionEarned').val() - data.child('commissionEarned').val()) <= 1000))"
+          }
+        }
+      }
+    },
+    "referralCodes": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && !data.exists() && newData.child('authUid').val() === auth.uid"
+      }
+    }
+  }
+}

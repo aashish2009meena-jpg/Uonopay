@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "436020411585",
+    "firebase_url": "https://yonopay-dc756-default-rtdb.firebaseio.com",
+    "project_id": "yonopay-dc756",
+    "storage_bucket": "yonopay-dc756.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:436020411585:android:ec3cc11e5c2ad6319b6840",
+        "android_client_info": {
+          "package_name": "com.aistudio.pulsepay.xkrmvq"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB-EfIf7HtmIZBuLeDz_3H9P_rIAVlzW9g"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

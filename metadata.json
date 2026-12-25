@@ -1,0 +1,6 @@
+{
+  "name": "UONO PAY",
+  "description": "P2P wallet, UPI payment tools, RP order market, order history, referral team, and live stats app.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,852 @@
+package com.example
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color as AndroidColor
+import android.net.Uri
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.data.MarketOrder
+import com.example.data.PulsePayRepository
+import com.example.ui.AppTab
+import com.example.ui.PulsePayViewModel
+import com.example.ui.auth.MobileAuthHelper
+import com.example.ui.components.BalanceLedgerSheet
+import com.example.ui.components.DepositWithdrawDialog
+import com.example.ui.components.IntegralDialog
+import com.example.ui.components.MessagesDialog
+import com.example.ui.components.PinSetupDialog
+import com.example.ui.components.PulsePayBottomBar
+import com.example.ui.components.SupportTutorialDialog
+import com.example.ui.components.TasksSheet
+import com.example.ui.components.UsdtConverterSheet
+import com.example.ui.components.formatNumber
+import com.example.ui.screens.AuthScreen
+import com.example.ui.screens.BankAccountOption
+import com.example.ui.screens.ChooseAddWalletProviderScreen
+import com.example.ui.screens.ChooseWalletScreen
+import com.example.ui.screens.HomeScreen
+import com.example.ui.screens.LockedOrderScreen
+import com.example.ui.screens.MarketScreen
+import com.example.ui.screens.MyAssetScreen
+import com.example.ui.screens.PaymentBeneficiaryConfig
+import com.example.ui.screens.PaymentTasksScreen
+import com.example.ui.screens.PaymentToolScreen
+import com.example.ui.screens.PaymentWalletOption
+import com.example.ui.screens.StatisticsScreen
+import com.example.ui.screens.TeamScreen
+import com.example.ui.screens.WalletMobileNumberScreen
+import com.example.ui.screens.WalletNameUpiScreen
+import com.example.ui.screens.WalletPinGateScreen
+import com.example.ui.theme.EmeraldPrimary
+import com.example.ui.theme.NeutralBg
+import com.example.ui.theme.PulsePayTheme
+import com.example.ui.theme.ScreenBgTopMint
+import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.auth
+import com.google.firebase.database.FirebaseDatabase
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.random.Random
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
+        )
+        setContent {
+            PulsePayTheme {
+                PulsePayRoot(
+                    onStatusBarDarkIcons = { useDarkIcons ->
+                        enableEdgeToEdge(
+                            statusBarStyle = if (useDarkIcons) {
+                                SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+                            } else {
+                                SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+                            },
+                            navigationBarStyle = SystemBarStyle.light(
+                                AndroidColor.TRANSPARENT,
+                                AndroidColor.TRANSPARENT,
+                            ),
+                        )
+                    },
+                )
+            }
+        }
+    }
+}
+
+private enum class ActiveModal {
+    NONE,
+    DEPOSIT,
+    WITHDRAW,
+    LEDGER,
+    TASKS,
+    USDT,
+    WALLET_REQUIRED,
+    INTEGRAL,
+    MESSAGES,
+    PIN,
+    SUPPORT,
+    TUTORIAL,
+    LOGOUT,
+}
+
+private enum class OrderFlowStep {
+    NONE,
+    CHOOSE_WALLET,
+    PAYMENT_TASK,
+    LOCKED_ORDER,
+}
+
+private enum class AddWalletStep {
+    NONE,
+    CHOOSE_PROVIDER,
+    WALLET_PIN,
+    MOBILE_NUMBER,
+    NAME_UPI,
+}
+
+@Composable
+fun PulsePayRoot(
+    onStatusBarDarkIcons: (Boolean) -> Unit = {},
+) {
+    val auth = remember { Firebase.auth }
+    var currentUser by remember { mutableStateOf(auth.currentUser) }
+    var pendingMobileHint by remember { mutableStateOf("") }
+    var pendingReferralCode by remember { mutableStateOf("") }
+    val context = LocalContext.current
+
+    DisposableEffect(auth) {
+        val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
+            currentUser = firebaseAuth.currentUser
+        }
+        auth.addAuthStateListener(listener)
+        onDispose { auth.removeAuthStateListener(listener) }
+    }
+
+    val user = currentUser
+    if (user == null) {
+        LaunchedEffect(Unit) { onStatusBarDarkIcons(true) }
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = ScreenBgTopMint,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        ) { _ ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(ScreenBgTopMint)
+                    .windowInsetsPadding(WindowInsets.statusBars),
+            ) {
+                AuthScreen(
+                    onAuthSuccess = { mobile, referral ->
+                        pendingMobileHint = mobile
+                        pendingReferralCode = referral
+                        currentUser = auth.currentUser
+                    },
+                )
+            }
+        }
+    } else {
+        key(user.uid) {
+            val appContext = context.applicationContext
+            val vm: PulsePayViewModel = viewModel(
+                key = user.uid,
+                factory = viewModelFactory {
+                    initializer {
+                        val rtdb = FirebaseDatabase.getInstance(
+                            appContext.getString(R.string.firebase_rtdb_url),
+                        )
+                        PulsePayViewModel(
+                            repository = PulsePayRepository(db = rtdb, auth = auth),
+                            currentUserId = user.uid,
+                            initialMobileHint = pendingMobileHint,
+                            initialReferralCode = pendingReferralCode,
+                        )
+                    }
+                },
+            )
+            PulsePaySignedInApp(
+                vm = vm,
+                onSignOut = {
+                    pendingMobileHint = ""
+                    pendingReferralCode = ""
+                    MobileAuthHelper.signOut(auth)
+                },
+                onStatusBarDarkIcons = onStatusBarDarkIcons,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PulsePaySignedInApp(
+    vm: PulsePayViewModel,
+    onSignOut: () -> Unit,
+    onStatusBarDarkIcons: (Boolean) -> Unit,
+) {
+    val state by vm.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var activeModal by remember { mutableStateOf(ActiveModal.NONE) }
+    var showTeamScreen by remember { mutableStateOf(false) }
+
+    // 4-step Add Wallet Flow state (Choose Provider -> PIN Set/Verify -> Mobile -> Name & UPI)
+    var addWalletStep by remember { mutableStateOf(AddWalletStep.NONE) }
+    var newWalletProvider by remember { mutableStateOf<PaymentWalletOption?>(null) }
+    var newWalletMobile by remember { mutableStateOf("") }
+    var newWalletName by remember { mutableStateOf("") }
+    var newWalletUpi by remember { mutableStateOf("") }
+
+    // 3-step Order Payment Flow state
+    var orderFlowStep by remember { mutableStateOf(OrderFlowStep.NONE) }
+    var activeFlowOrder by remember { mutableStateOf<MarketOrder?>(null) }
+    var activeOrderRefId by remember { mutableStateOf("") }
+    var activeBeneficiaryName by remember { mutableStateOf(PaymentBeneficiaryConfig.beneficiaryNameForOrder(0)) }
+    var activeBankAccount by remember { mutableStateOf(PaymentBeneficiaryConfig.accountForOrder(0)) }
+    var orderCursor by remember { mutableIntStateOf(Random.nextInt(0, 1000)) }
+    var lastOrderSuffix by remember { mutableIntStateOf(-1) }
+    var chosenWallet by remember { mutableStateOf<PaymentWalletOption?>(null) }
+    var countdownSeconds by remember { mutableIntStateOf(300) }
+    var systemCheckActive by remember { mutableStateOf(false) }
+    var receiptUri by remember { mutableStateOf<Uri?>(null) }
+    var utrInput by remember { mutableStateOf("") }
+
+    val resetAddWalletFlow: () -> Unit = {
+        addWalletStep = AddWalletStep.NONE
+        newWalletProvider = null
+        newWalletMobile = ""
+        newWalletName = ""
+        newWalletUpi = ""
+        vm.clearPinGateError()
+    }
+
+    val startAddWalletFlow: () -> Unit = {
+        if (state.paymentTools.size >= PulsePayRepository.MAX_WALLETS) {
+            scope.launch {
+                snackbarHostState.showSnackbar("Maximum ${PulsePayRepository.MAX_WALLETS} wallets allowed")
+            }
+        } else {
+            newWalletProvider = null
+            newWalletMobile = ""
+            newWalletName = ""
+            newWalletUpi = ""
+            vm.clearPinGateError()
+            addWalletStep = AddWalletStep.CHOOSE_PROVIDER
+        }
+    }
+
+    val resetOrderFlow: () -> Unit = {
+        orderFlowStep = OrderFlowStep.NONE
+        activeFlowOrder = null
+        systemCheckActive = false
+        receiptUri = null
+        utrInput = ""
+        countdownSeconds = 300
+    }
+
+    val openOrderFlow: (MarketOrder) -> Unit = { order ->
+        if (state.paymentTools.isEmpty()) {
+            activeModal = ActiveModal.WALLET_REQUIRED
+        } else {
+            orderCursor += 1
+            activeFlowOrder = order
+            var suffix = Random.nextInt(1000, 10000)
+            while (suffix == lastOrderSuffix) {
+                suffix = Random.nextInt(1000, 10000)
+            }
+            lastOrderSuffix = suffix
+            activeOrderRefId = "PP${order.level}${System.currentTimeMillis().toString().takeLast(4)}$suffix"
+            activeBeneficiaryName = PaymentBeneficiaryConfig.beneficiaryNameForOrder(orderCursor)
+            activeBankAccount = PaymentBeneficiaryConfig.accountForOrder(orderCursor)
+            chosenWallet = null
+            countdownSeconds = 300
+            systemCheckActive = false
+            receiptUri = null
+            utrInput = ""
+            orderFlowStep = OrderFlowStep.CHOOSE_WALLET
+        }
+    }
+
+    val copyToClipboard: (String, String) -> Unit = { label, text ->
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
+        scope.launch {
+            snackbarHostState.showSnackbar("$label copied!")
+        }
+    }
+
+    val shareReferralCode: (String) -> Unit = { code ->
+        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(
+                Intent.EXTRA_TEXT,
+                "Join UONO PAY with my referral code $code and get ₹51.00 welcome bonus! Level A earns 1.0% and Level B earns 0.5%.",
+            )
+        }
+        try {
+            context.startActivity(Intent.createChooser(sendIntent, "Share Referral Code"))
+        } catch (_: Exception) {
+            copyToClipboard("Referral code", code)
+        }
+    }
+
+    val launchSelectedWalletWithDetails: (PaymentWalletOption, MarketOrder, String, BankAccountOption) -> Unit = { wallet, order, holderName, bank ->
+        val details = buildString {
+            appendLine("Name: $holderName")
+            appendLine("Bank: ${bank.bankName}")
+            appendLine("Account: ${bank.accountNumber}")
+            appendLine("IFSC: ${bank.ifscCode}")
+            append("Amount: ₹${formatNumber(order.amount, 2)}")
+        }
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText("Payment Details", details))
+
+        try {
+            val launchIntent = context.packageManager.getLaunchIntentForPackage(wallet.packageName)
+            if (launchIntent != null) {
+                launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(launchIntent)
+                scope.launch {
+                    snackbarHostState.showSnackbar("Full ${bank.bankName} details copied • Opening ${wallet.displayName}")
+                }
+            } else {
+                scope.launch {
+                    snackbarHostState.showSnackbar("Full ${bank.bankName} details copied! (${wallet.displayName} not installed)")
+                }
+            }
+        } catch (_: Exception) {
+            scope.launch {
+                snackbarHostState.showSnackbar("Details copied to clipboard")
+            }
+        }
+    }
+
+    LaunchedEffect(orderFlowStep, activeFlowOrder?.id) {
+        if (orderFlowStep == OrderFlowStep.PAYMENT_TASK || orderFlowStep == OrderFlowStep.LOCKED_ORDER) {
+            while (countdownSeconds > 0) {
+                delay(1000L)
+                countdownSeconds -= 1
+            }
+        }
+    }
+
+    val activeTaskCount = remember(state.tasks) {
+        state.tasks.count { !it.isClaimed }
+    }
+
+    val addedProviders = remember(state.paymentTools) {
+        state.paymentTools.map { it.provider }.toSet()
+    }
+
+    val nextSettlementSeconds = remember(state.pendingSettlements, state.nowMillis) {
+        val next = state.pendingSettlements.firstOrNull() ?: return@remember 0
+        ((next.unlockAtMillis - state.nowMillis) / 1000L).toInt().coerceAtLeast(0)
+    }
+
+    val inFullScreenFlow = showTeamScreen || addWalletStep != AddWalletStep.NONE || orderFlowStep != OrderFlowStep.NONE
+
+    LaunchedEffect(state.isLoaded, state.currentTab, inFullScreenFlow) {
+        val useDarkIcons = when {
+            !state.isLoaded -> true
+            inFullScreenFlow -> true
+            state.currentTab == AppTab.MARKET -> false
+            else -> true
+        }
+        onStatusBarDarkIcons(useDarkIcons)
+    }
+
+    LaunchedEffect(Unit) {
+        vm.toastMessage.collect { msg ->
+            snackbarHostState.showSnackbar(msg)
+        }
+    }
+
+    LaunchedEffect(state.errorMessage) {
+        val err = state.errorMessage
+        if (!err.isNullOrBlank()) {
+            snackbarHostState.showSnackbar(err)
+            vm.clearGlobalError()
+        }
+    }
+
+    if (!state.isLoaded) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(ScreenBgTopMint),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                CircularProgressIndicator(color = EmeraldPrimary)
+                Text(
+                    text = "Opening your UONO PAY Home...",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = EmeraldPrimary,
+                )
+            }
+        }
+        return
+    }
+
+    when {
+        showTeamScreen -> BackHandler { showTeamScreen = false }
+        addWalletStep == AddWalletStep.NAME_UPI -> BackHandler { addWalletStep = AddWalletStep.MOBILE_NUMBER }
+        addWalletStep == AddWalletStep.MOBILE_NUMBER -> BackHandler { addWalletStep = AddWalletStep.WALLET_PIN }
+        addWalletStep == AddWalletStep.WALLET_PIN -> BackHandler { addWalletStep = AddWalletStep.CHOOSE_PROVIDER }
+        addWalletStep == AddWalletStep.CHOOSE_PROVIDER -> BackHandler { resetAddWalletFlow() }
+        orderFlowStep == OrderFlowStep.LOCKED_ORDER -> BackHandler { orderFlowStep = OrderFlowStep.PAYMENT_TASK }
+        orderFlowStep == OrderFlowStep.PAYMENT_TASK -> BackHandler { orderFlowStep = OrderFlowStep.CHOOSE_WALLET }
+        orderFlowStep == OrderFlowStep.CHOOSE_WALLET -> BackHandler { resetOrderFlow() }
+        state.currentTab != AppTab.HOME -> BackHandler { vm.selectTab(AppTab.HOME) }
+    }
+
+    val topBarBg: Color = when {
+        inFullScreenFlow -> ScreenBgTopMint
+        state.currentTab == AppTab.MARKET -> EmeraldPrimary
+        else -> ScreenBgTopMint
+    }
+
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        containerColor = NeutralBg,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        bottomBar = {
+            if (!inFullScreenFlow) {
+                PulsePayBottomBar(
+                    selectedTab = state.currentTab,
+                    onSelectTab = vm::selectTab,
+                )
+            }
+        },
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(topBarBg)
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .padding(bottom = innerPadding.calculateBottomPadding()),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 600.dp)
+                    .fillMaxSize()
+                    .background(NeutralBg),
+            ) {
+                when {
+                    showTeamScreen -> TeamScreen(
+                        userCode = state.profile.userCode,
+                        members = state.teamMembers,
+                        onCopyCode = { code -> copyToClipboard("Referral code", code) },
+                        onShareCode = shareReferralCode,
+                        onBack = { showTeamScreen = false },
+                    )
+
+                    addWalletStep != AddWalletStep.NONE -> {
+                        AnimatedContent(
+                            targetState = addWalletStep,
+                            transitionSpec = {
+                                (slideInHorizontally(tween(240)) { it / 4 } + fadeIn(tween(200)))
+                                    .togetherWith(slideOutHorizontally(tween(190)) { -it / 6 } + fadeOut(tween(160)))
+                            },
+                            label = "add_wallet_step_transition",
+                        ) { wStep ->
+                            val selectedProvider = newWalletProvider ?: PaymentWalletOption.PHONEPE
+                            when (wStep) {
+                                AddWalletStep.CHOOSE_PROVIDER -> ChooseAddWalletProviderScreen(
+                                    selectedProvider = newWalletProvider,
+                                    onSelectProvider = { newWalletProvider = it },
+                                    onBack = resetAddWalletFlow,
+                                    onConfirm = {
+                                        if (newWalletProvider != null) {
+                                            vm.clearPinGateError()
+                                            addWalletStep = AddWalletStep.WALLET_PIN
+                                        }
+                                    },
+                                )
+
+                                AddWalletStep.WALLET_PIN -> WalletPinGateScreen(
+                                    provider = selectedProvider,
+                                    isPinAlreadySet = state.profile.securityPinSet,
+                                    errorMessage = state.pinGateError,
+                                    onBack = { addWalletStep = AddWalletStep.CHOOSE_PROVIDER },
+                                    onSetPin = { pin ->
+                                        vm.setWalletPinAndContinue(pin) {
+                                            addWalletStep = AddWalletStep.MOBILE_NUMBER
+                                        }
+                                    },
+                                    onVerifyPin = { pin ->
+                                        vm.verifyWalletPinAndContinue(pin) {
+                                            addWalletStep = AddWalletStep.MOBILE_NUMBER
+                                        }
+                                    },
+                                    onClearError = vm::clearPinGateError,
+                                )
+
+                                AddWalletStep.MOBILE_NUMBER -> WalletMobileNumberScreen(
+                                    provider = selectedProvider,
+                                    mobileNumber = newWalletMobile,
+                                    onMobileChange = { newWalletMobile = it },
+                                    onBack = { addWalletStep = AddWalletStep.WALLET_PIN },
+                                    onNext = { addWalletStep = AddWalletStep.NAME_UPI },
+                                )
+
+                                AddWalletStep.NAME_UPI -> WalletNameUpiScreen(
+                                    provider = selectedProvider,
+                                    mobileNumber = newWalletMobile,
+                                    holderName = newWalletName,
+                                    upiHandle = newWalletUpi,
+                                    onNameChange = { newWalletName = it },
+                                    onUpiChange = { newWalletUpi = it },
+                                    onBack = { addWalletStep = AddWalletStep.MOBILE_NUMBER },
+                                    onConfirm = {
+                                        vm.addPaymentTool(
+                                            provider = selectedProvider.displayName,
+                                            mobileNumber = newWalletMobile,
+                                            holderName = newWalletName,
+                                            upiHandle = newWalletUpi,
+                                        )
+                                        resetAddWalletFlow()
+                                        vm.selectTab(AppTab.PAYMENT)
+                                    },
+                                )
+
+                                AddWalletStep.NONE -> Unit
+                            }
+                        }
+                    }
+
+                    orderFlowStep != OrderFlowStep.NONE && activeFlowOrder != null -> {
+                        val currentOrder = activeFlowOrder!!
+                        AnimatedContent(
+                            targetState = orderFlowStep,
+                            transitionSpec = {
+                                (slideInHorizontally(tween(240)) { it / 4 } + fadeIn(tween(200)))
+                                    .togetherWith(slideOutHorizontally(tween(190)) { -it / 6 } + fadeOut(tween(160)))
+                            },
+                            label = "order_flow_transition",
+                        ) { step ->
+                            when (step) {
+                                OrderFlowStep.CHOOSE_WALLET -> ChooseWalletScreen(
+                                    selectedWallet = chosenWallet,
+                                    addedProviders = addedProviders,
+                                    onSelectWallet = { chosenWallet = it },
+                                    onBack = resetOrderFlow,
+                                    onConfirm = {
+                                        if (chosenWallet != null) {
+                                            orderFlowStep = OrderFlowStep.PAYMENT_TASK
+                                        }
+                                    },
+                                )
+
+                                OrderFlowStep.PAYMENT_TASK -> PaymentTasksScreen(
+                                    order = currentOrder,
+                                    orderReferenceId = activeOrderRefId,
+                                    beneficiaryName = activeBeneficiaryName,
+                                    bankAccount = activeBankAccount,
+                                    wallet = chosenWallet ?: PaymentWalletOption.PHONEPE,
+                                    countdownSeconds = countdownSeconds,
+                                    systemCheckActive = systemCheckActive,
+                                    onBack = { orderFlowStep = OrderFlowStep.CHOOSE_WALLET },
+                                    onGoToPayment = {
+                                        launchSelectedWalletWithDetails(
+                                            chosenWallet ?: PaymentWalletOption.PHONEPE,
+                                            currentOrder,
+                                            activeBeneficiaryName,
+                                            activeBankAccount,
+                                        )
+                                    },
+                                    onAfterPaymentClick = {
+                                        systemCheckActive = true
+                                        orderFlowStep = OrderFlowStep.LOCKED_ORDER
+                                    },
+                                    onCancelOrder = {
+                                        vm.cancelOrderToHistory(
+                                            order = currentOrder,
+                                            orderRefId = activeOrderRefId,
+                                            beneficiaryName = activeBeneficiaryName,
+                                            walletProvider = (chosenWallet ?: PaymentWalletOption.PHONEPE).displayName,
+                                        )
+                                        resetOrderFlow()
+                                    },
+                                    onLockOrder = {
+                                        orderFlowStep = OrderFlowStep.LOCKED_ORDER
+                                    },
+                                )
+
+                                OrderFlowStep.LOCKED_ORDER -> LockedOrderScreen(
+                                    order = currentOrder,
+                                    orderReferenceId = activeOrderRefId,
+                                    beneficiaryName = activeBeneficiaryName,
+                                    bankAccount = activeBankAccount,
+                                    wallet = chosenWallet ?: PaymentWalletOption.PHONEPE,
+                                    countdownSeconds = countdownSeconds,
+                                    receiptUri = receiptUri,
+                                    utrNumber = utrInput,
+                                    onBack = { orderFlowStep = OrderFlowStep.PAYMENT_TASK },
+                                    onReceiptPicked = { receiptUri = it },
+                                    onUtrChange = { utrInput = it },
+                                    onSubmit = {
+                                        vm.submitOrderWith2MinCredit(
+                                            order = currentOrder,
+                                            orderRefId = activeOrderRefId,
+                                            beneficiaryName = activeBeneficiaryName,
+                                            walletProvider = (chosenWallet ?: PaymentWalletOption.PHONEPE).displayName,
+                                            utrNumber = utrInput,
+                                        )
+                                        resetOrderFlow()
+                                    },
+                                    onCancelOrder = {
+                                        vm.cancelOrderToHistory(
+                                            order = currentOrder,
+                                            orderRefId = activeOrderRefId,
+                                            beneficiaryName = activeBeneficiaryName,
+                                            walletProvider = (chosenWallet ?: PaymentWalletOption.PHONEPE).displayName,
+                                        )
+                                        resetOrderFlow()
+                                    },
+                                )
+
+                                OrderFlowStep.NONE -> Unit
+                            }
+                        }
+                    }
+
+                    else -> {
+                        Crossfade(
+                            targetState = state.currentTab,
+                            animationSpec = tween(220),
+                            label = "tab_crossfade",
+                        ) { tab ->
+                            when (tab) {
+                                AppTab.HOME -> HomeScreen(
+                                    profile = state.profile,
+                                    activeTaskCount = activeTaskCount,
+                                    onCopyId = { id -> copyToClipboard("User ID", id) },
+                                    onNotificationsClick = { activeModal = ActiveModal.MESSAGES },
+                                    onBalanceDetailClick = { activeModal = ActiveModal.LEDGER },
+                                    onDepositClick = { activeModal = ActiveModal.DEPOSIT },
+                                    onWithdrawClick = { activeModal = ActiveModal.WITHDRAW },
+                                    onUsdtClick = { activeModal = ActiveModal.USDT },
+                                    onTasksClick = { activeModal = ActiveModal.TASKS },
+                                    onTeamClick = { showTeamScreen = true },
+                                    onOrderClick = vm::openOrderHistory,
+                                    onSupportClick = { activeModal = ActiveModal.SUPPORT },
+                                )
+
+                                AppTab.PAYMENT -> PaymentToolScreen(
+                                    tools = state.paymentTools,
+                                    checkingIds = state.checkingToolIds,
+                                    onAddClick = startAddWalletFlow,
+                                    onRiskCheck = vm::runRiskCheck,
+                                    onDeleteTool = vm::deletePaymentTool,
+                                    onSupportClick = { activeModal = ActiveModal.SUPPORT },
+                                )
+
+                                AppTab.MARKET -> MarketScreen(
+                                    orders = state.marketOrders,
+                                    selectedLevel = state.selectedMarketLevel,
+                                    selectedType = state.selectedOrderType,
+                                    selectedSort = state.selectedSort,
+                                    searchQuery = state.marketSearchQuery,
+                                    isRefreshing = state.isRefreshingMarket,
+                                    orderHistory = state.orderHistory,
+                                    nowMillis = state.nowMillis,
+                                    pendingCount = state.pendingSettlements.size,
+                                    nextSettlementSeconds = nextSettlementSeconds,
+                                    onSelectLevel = vm::selectMarketLevel,
+                                    onSelectType = vm::selectOrderType,
+                                    onSelectSort = vm::selectOrderSort,
+                                    onSearchChange = vm::updateMarketSearch,
+                                    onRefresh = vm::refreshMarket,
+                                    onClaimOrder = openOrderFlow,
+                                    onSupportClick = { activeModal = ActiveModal.SUPPORT },
+                                )
+
+                                AppTab.STATISTICS -> StatisticsScreen(
+                                    profile = state.profile,
+                                    onRefreshRate = vm::refreshUsdtRate,
+                                    onToggleSelling = vm::toggleSellingActive,
+                                    onSupportClick = { activeModal = ActiveModal.SUPPORT },
+                                )
+
+                                AppTab.MY -> MyAssetScreen(
+                                    profile = state.profile,
+                                    onWalletClick = { activeModal = ActiveModal.LEDGER },
+                                    onIntegralClick = { activeModal = ActiveModal.INTEGRAL },
+                                    onServiceClick = { activeModal = ActiveModal.SUPPORT },
+                                    onMessageClick = { activeModal = ActiveModal.MESSAGES },
+                                    onPinClick = { activeModal = ActiveModal.PIN },
+                                    onTutorialClick = { activeModal = ActiveModal.TUTORIAL },
+                                    onLogoutClick = { activeModal = ActiveModal.LOGOUT },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    when (activeModal) {
+        ActiveModal.NONE -> Unit
+        ActiveModal.DEPOSIT -> DepositWithdrawDialog(
+            isDeposit = true,
+            availableBalance = state.profile.balance,
+            onDismiss = { activeModal = ActiveModal.NONE },
+            onConfirm = vm::performDeposit,
+        )
+        ActiveModal.WITHDRAW -> DepositWithdrawDialog(
+            isDeposit = false,
+            availableBalance = state.profile.balance,
+            onDismiss = { activeModal = ActiveModal.NONE },
+            onConfirm = vm::performWithdraw,
+        )
+        ActiveModal.LEDGER -> BalanceLedgerSheet(
+            balance = state.profile.balance,
+            transactions = state.transactions,
+            onDismiss = { activeModal = ActiveModal.NONE },
+        )
+        ActiveModal.TASKS -> TasksSheet(
+            tasks = state.tasks,
+            onClaim = vm::claimTask,
+            onDismiss = { activeModal = ActiveModal.NONE },
+        )
+        ActiveModal.USDT -> UsdtConverterSheet(
+            rate = state.profile.usdtRate,
+            onRefreshRate = vm::refreshUsdtRate,
+            onDismiss = { activeModal = ActiveModal.NONE },
+        )
+        ActiveModal.WALLET_REQUIRED -> AlertDialog(
+            onDismissRequest = { activeModal = ActiveModal.NONE },
+            title = { Text("Add Wallet First", fontWeight = FontWeight.Bold) },
+            text = {
+                Text("Please add at least 1 wallet (PhonePe, MobiKwik, or Paytm — max 3) before taking an order.")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        activeModal = ActiveModal.NONE
+                        startAddWalletFlow()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary),
+                ) {
+                    Text("Add Wallet")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { activeModal = ActiveModal.NONE }) { Text("Cancel") }
+            },
+        )
+        ActiveModal.INTEGRAL -> IntegralDialog(
+            points = state.profile.integralPoints,
+            onDismiss = { activeModal = ActiveModal.NONE },
+        )
+        ActiveModal.MESSAGES -> MessagesDialog(
+            onDismiss = { activeModal = ActiveModal.NONE },
+        )
+        ActiveModal.PIN -> PinSetupDialog(
+            isAlreadySet = state.profile.securityPinSet,
+            onSave = vm::setSecurityPin,
+            onDismiss = { activeModal = ActiveModal.NONE },
+        )
+        ActiveModal.SUPPORT -> SupportTutorialDialog(
+            isTutorial = false,
+            onDismiss = { activeModal = ActiveModal.NONE },
+        )
+        ActiveModal.TUTORIAL -> SupportTutorialDialog(
+            isTutorial = true,
+            onDismiss = { activeModal = ActiveModal.NONE },
+        )
+        ActiveModal.LOGOUT -> AlertDialog(
+            onDismissRequest = { activeModal = ActiveModal.NONE },
+            title = { Text("Logout?", fontWeight = FontWeight.Bold) },
+            text = {
+                Text("You can log back in anytime with your mobile number and password.")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        activeModal = ActiveModal.NONE
+                        showTeamScreen = false
+                        resetOrderFlow()
+                        resetAddWalletFlow()
+                        onSignOut()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary),
+                ) {
+                    Text("Logout")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { activeModal = ActiveModal.NONE }) { Text("Cancel") }
+            },
+        )
+    }
+}
