@@ -767,7 +767,13 @@ class PulsePayRepository(
                 "claimed" to false,
             ),
         )
-        tasksRef(uid).setValue(starters).await()
+        starters.forEach { (taskId, data) ->
+            try {
+                tasksRef(uid).child(taskId).setValue(data).await()
+            } catch (_: Exception) {
+                // Non-fatal
+            }
+        }
     }
 
     private fun generateUniqueCode(): String {

@@ -13,6 +13,7 @@ import com.example.data.WalletProfile
 import com.example.data.WalletTransaction
 import com.google.firebase.database.DatabaseException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,6 +22,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlin.random.Random
@@ -67,6 +70,7 @@ data class PulsePayUiState(
     val isSubmittingOnboarding: Boolean = false,
     val pinGateError: String? = null,
     val errorMessage: String? = null,
+    val loadError: String? = null,
     val isLoaded: Boolean = false,
 )
 
@@ -88,6 +92,9 @@ class PulsePayViewModel(
     private val isSubmittingOnboarding = MutableStateFlow(false)
     private val pinGateError = MutableStateFlow<String?>(null)
     private val globalError = MutableStateFlow<String?>(null)
+    private val loadErrorState = MutableStateFlow<String?>(null)
+    private val provisionedProfile = MutableStateFlow<WalletProfile?>(null)
+    private val streamEpoch = MutableStateFlow(0)
     private val nowMillis = MutableStateFlow(System.currentTimeMillis())
     private val marketOrders = MutableStateFlow(repository.generateShuffledMarketOrders())
     private val settlingInFlight = java.util.Collections.synchronizedSet(mutableSetOf<String>())
@@ -98,21 +105,52 @@ class PulsePayViewModel(
     val uiState: StateFlow<PulsePayUiState>
 
     init {
-        val profileFlow = repository.observeProfile(currentUserId)
-            .catch { error -> handleStreamError("profile", error); emit(null) }
-        val walletsFlow = repository.observePaymentTools(currentUserId)
-            .catch { error -> handleStreamError("wallets", error); emit(emptyList()) }
-        val ordersHistoryFlow = repository.observeOrderHistory(currentUserId)
-            .catch { error -> handleStreamError("orders", error); emit(emptyList()) }
-        val txFlow = repository.observeTransactions(currentUserId)
-            .catch { error -> handleStreamError("transactions", error); emit(emptyList()) }
-        val tasksFlow = repository.observeTasks(currentUserId)
-            .catch { error -> handleStreamError("tasks", error); emit(emptyList()) }
-        val teamFlow = repository.observeTeamMembers(currentUserId)
-            .catch { error -> handleStreamError("teamMembers", error); emit(emptyList()) }
+        @OptIn(ExperimentalCoroutinesApi::class)
+        val profileFlow = streamEpoch.flatMapLatest {
+            repository.observeProfile(currentUserId)
+                .catch { error ->
+                    handleStreamError("profile", error)
+                    loadErrorState.value = friendlyDatabaseError(error)
+                    emit(null)
+                }
+        }.onStart { emit(null) }
+
+        @OptIn(ExperimentalCoroutinesApi::class)
+        val walletsFlow = streamEpoch.flatMapLatest {
+            repository.observePaymentTools(currentUserId)
+                .catch { error -> handleStreamError("wallets", error); emit(emptyList()) }
+        }.onStart { emit(emptyList()) }
+
+        @OptIn(ExperimentalCoroutinesApi::class)
+        val ordersHistoryFlow = streamEpoch.flatMapLatest {
+            repository.observeOrderHistory(currentUserId)
+                .catch { error -> handleStreamError("orders", error); emit(emptyList()) }
+        }.onStart { emit(emptyList()) }
+
+        @OptIn(ExperimentalCoroutinesApi::class)
+        val txFlow = streamEpoch.flatMapLatest {
+            repository.observeTransactions(currentUserId)
+                .catch { error -> handleStreamError("transactions", error); emit(emptyList()) }
+        }.onStart { emit(emptyList()) }
+
+        @OptIn(ExperimentalCoroutinesApi::class)
+        val tasksFlow = streamEpoch.flatMapLatest {
+            repository.observeTasks(currentUserId)
+                .catch { error -> handleStreamError("tasks", error); emit(emptyList()) }
+        }.onStart { emit(emptyList()) }
+
+        @OptIn(ExperimentalCoroutinesApi::class)
+        val teamFlow = streamEpoch.flatMapLatest {
+            repository.observeTeamMembers(currentUserId)
+                .catch { error -> handleStreamError("teamMembers", error); emit(emptyList()) }
+        }.onStart { emit(emptyList()) }
+
+        val effectiveProfileFlow = combine(profileFlow, provisionedProfile) { live, fallback ->
+            live ?: fallback
+        }
 
         val dataFlow = combine(
-            profileFlow,
+            effectiveProfileFlow,
             walletsFlow,
             marketOrders,
             txFlow,
@@ -146,13 +184,15 @@ class PulsePayViewModel(
             teamFlow,
             nowMillis,
             globalError,
-        ) { history, team, now, gErr ->
+            loadErrorState,
+        ) { history, team, now, gErr, lErr ->
             HistorySnapshot(
                 pending = history.filter { it.status == "SETTLING" && !it.isCredited },
                 history = history,
                 team = team,
                 now = now,
                 globalError = gErr,
+                loadError = lErr,
             )
         }
 
@@ -185,6 +225,7 @@ class PulsePayViewModel(
                 isSubmittingOnboarding = status.onboardingSubmitting,
                 pinGateError = status.pinGateError,
                 errorMessage = ht.globalError,
+                loadError = if (data.profile == null) ht.loadError else null,
                 isLoaded = data.profile != null,
             )
         }.stateIn(
@@ -193,17 +234,7 @@ class PulsePayViewModel(
             initialValue = PulsePayUiState(),
         )
 
-        // Ensure new user gets ₹51 welcome bonus profile, unique user_<uid>, and tasks in Realtime DB
-        viewModelScope.launch {
-            repository.ensureUserProvisioned(
-                userId = currentUserId,
-                mobileHint = initialMobileHint,
-                referralCodeInput = initialReferralCode,
-            ).onFailure { err ->
-                Log.w(TAG, "Provisioning failed", err)
-                globalError.value = err.message ?: "Failed to initialize account"
-            }
-        }
+        provisionAccount()
 
         // Real-time 1-second ticker that auto-credits due orders after 2 minutes
         viewModelScope.launch {
@@ -236,6 +267,58 @@ class PulsePayViewModel(
                         }
                 }
             }
+        }
+    }
+
+    fun retryLoad() {
+        loadErrorState.value = null
+        streamEpoch.value += 1
+        provisionAccount()
+    }
+
+    private fun provisionAccount() {
+        viewModelScope.launch {
+            loadErrorState.value = null
+            try {
+                val res = kotlinx.coroutines.withTimeoutOrNull(15_000L) {
+                    repository.ensureUserProvisioned(
+                        userId = currentUserId,
+                        mobileHint = initialMobileHint,
+                        referralCodeInput = initialReferralCode,
+                    )
+                }
+                if (res == null) {
+                    loadErrorState.value =
+                        "Firebase Realtime Database did not respond within 15s. Check your internet connection and verify Realtime Database is created in Firebase Console (yonopay-dc756)."
+                    return@launch
+                }
+                res.onSuccess { profile ->
+                    provisionedProfile.value = profile
+                    loadErrorState.value = null
+                }.onFailure { err ->
+                    Log.w(TAG, "Provisioning failed", err)
+                    val friendly = friendlyDatabaseError(err)
+                    loadErrorState.value = friendly
+                    globalError.value = friendly
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Provisioning exception", e)
+                loadErrorState.value = friendlyDatabaseError(e)
+            }
+        }
+    }
+
+    private fun friendlyDatabaseError(error: Throwable): String {
+        val msg = error.message.orEmpty()
+        return when {
+            msg.contains("Permission denied", ignoreCase = true) ->
+                "Firebase Realtime Database permission denied. Paste database.rules.json into Firebase Console → Realtime Database → Rules."
+            msg.contains("FirebaseDatabase", ignoreCase = true) || msg.contains("database", ignoreCase = true) ->
+                "Database connection failed: $msg"
+            msg.isNotBlank() -> msg
+            else -> "Failed to load your UONO PAY account. Please retry."
         }
     }
 
@@ -546,6 +629,7 @@ class PulsePayViewModel(
         val team: List<TeamMember>,
         val now: Long,
         val globalError: String?,
+        val loadError: String?,
     )
 
     private companion object {

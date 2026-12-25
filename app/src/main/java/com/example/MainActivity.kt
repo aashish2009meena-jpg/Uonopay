@@ -173,11 +173,25 @@ private fun initFirebaseSafely(context: Context): FirebaseInitResult {
     return try {
         val appContext = context.applicationContext
         if (FirebaseApp.getApps(appContext).isEmpty()) {
+            val googleAppIdRes = appContext.resources.getIdentifier(
+                "google_app_id",
+                "string",
+                appContext.packageName,
+            )
             val initialized = FirebaseApp.initializeApp(appContext)
             if (initialized == null && FirebaseApp.getApps(appContext).isEmpty()) {
-                return FirebaseInitResult(
-                    errorMessage = "Firebase configuration (google-services.json) is missing or invalid in this APK build.",
-                )
+                val options = com.google.firebase.FirebaseOptions.fromResource(appContext)
+                if (options != null) {
+                    FirebaseApp.initializeApp(appContext, options)
+                } else {
+                    return FirebaseInitResult(
+                        errorMessage = if (googleAppIdRes == 0) {
+                            "google-services.json was not included when this APK was built. Add app/google-services.json on GitHub and rebuild the APK."
+                        } else {
+                            "Firebase configuration (google-services.json) is invalid in this APK build."
+                        },
+                    )
+                }
             }
         }
         val auth = Firebase.auth
@@ -515,22 +529,69 @@ private fun PulsePaySignedInApp(
     }
 
     if (!state.isLoaded) {
+        val errText = state.loadError
+        var showSlowOptions by remember { mutableStateOf(false) }
+        LaunchedEffect(errText) {
+            if (errText == null) {
+                delay(5000L)
+                showSlowOptions = true
+            }
+        }
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(ScreenBgTopMint),
+                .background(ScreenBgTopMint)
+                .padding(24.dp),
             contentAlignment = Alignment.Center,
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier.widthIn(max = 420.dp),
             ) {
-                CircularProgressIndicator(color = EmeraldPrimary)
-                Text(
-                    text = "Opening your UONO PAY Home...",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = EmeraldPrimary,
-                )
+                if (errText != null) {
+                    Text(
+                        text = "Could Not Open Home",
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                        color = EmeraldPrimary,
+                    )
+                    Text(
+                        text = errText,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        textAlign = TextAlign.Center,
+                    )
+                    Button(
+                        onClick = { vm.retryLoad() },
+                        colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary),
+                    ) {
+                        Text("Retry", fontWeight = FontWeight.Bold)
+                    }
+                    TextButton(onClick = onSignOut) {
+                        Text("Back to Login")
+                    }
+                } else {
+                    CircularProgressIndicator(color = EmeraldPrimary)
+                    Text(
+                        text = "Opening your UONO PAY Home...",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = EmeraldPrimary,
+                    )
+                    if (showSlowOptions) {
+                        Text(
+                            text = "Taking longer than usual. Check your internet connection or database rules.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                        TextButton(onClick = { vm.retryLoad() }) {
+                            Text("Retry Connection")
+                        }
+                        TextButton(onClick = onSignOut) {
+                            Text("Back to Login")
+                        }
+                    }
+                }
             }
         }
         return
