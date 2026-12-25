@@ -60,12 +60,14 @@ import com.example.ui.theme.CoralSoft
 import com.example.ui.theme.EmeraldBorder
 import com.example.ui.theme.EmeraldPrimary
 import com.example.ui.theme.EmeraldSoftBg
+import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.launch
 
 @Composable
 fun AuthScreen(
     onAuthSuccess: (mobile: String, referralCode: String) -> Unit,
     modifier: Modifier = Modifier,
+    auth: FirebaseAuth? = null,
 ) {
     val scope = rememberCoroutineScope()
     var isRegisterMode by remember { mutableStateOf(false) }
@@ -276,14 +278,15 @@ fun AuthScreen(
                         )
                     }
 
-                    if (!errorMessage.isNullOrBlank()) {
+                    val currentError = errorMessage
+                    if (!currentError.isNullOrBlank()) {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = CoralSoft,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Text(
-                                text = errorMessage!!,
+                                text = currentError,
                                 style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
                                 color = CoralAlert,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -304,10 +307,22 @@ fun AuthScreen(
                             errorMessage = null
                             isLoading = true
                             scope.launch {
-                                val result = if (isRegisterMode) {
-                                    MobileAuthHelper.register(mobile, password)
-                                } else {
-                                    MobileAuthHelper.login(mobile, password)
+                                val result = try {
+                                    if (isRegisterMode) {
+                                        if (auth != null) {
+                                            MobileAuthHelper.register(mobile, password, auth)
+                                        } else {
+                                            MobileAuthHelper.register(mobile, password)
+                                        }
+                                    } else {
+                                        if (auth != null) {
+                                            MobileAuthHelper.login(mobile, password, auth)
+                                        } else {
+                                            MobileAuthHelper.login(mobile, password)
+                                        }
+                                    }
+                                } catch (e: Exception) {
+                                    Result.failure(e)
                                 }
                                 isLoading = false
                                 result.onSuccess {

@@ -56,7 +56,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -98,6 +100,7 @@ import com.example.ui.theme.NeutralBg
 import com.example.ui.theme.PulsePayTheme
 import com.example.ui.theme.ScreenBgTopMint
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
 import com.google.firebase.database.FirebaseDatabase
@@ -116,17 +119,12 @@ class MainActivity : ComponentActivity() {
             PulsePayTheme {
                 PulsePayRoot(
                     onStatusBarDarkIcons = { useDarkIcons ->
-                        enableEdgeToEdge(
-                            statusBarStyle = if (useDarkIcons) {
-                                SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
-                            } else {
-                                SystemBarStyle.dark(AndroidColor.TRANSPARENT)
-                            },
-                            navigationBarStyle = SystemBarStyle.light(
-                                AndroidColor.TRANSPARENT,
-                                AndroidColor.TRANSPARENT,
-                            ),
-                        )
+                        try {
+                            WindowCompat.getInsetsController(window, window.decorView)
+                                .isAppearanceLightStatusBars = useDarkIcons
+                        } catch (_: Exception) {
+                            // Ignore on unsupported ROMs
+                        }
                     },
                 )
             }
@@ -165,15 +163,94 @@ private enum class AddWalletStep {
     NAME_UPI,
 }
 
+private data class FirebaseInitResult(
+    val auth: FirebaseAuth? = null,
+    val database: FirebaseDatabase? = null,
+    val errorMessage: String? = null,
+)
+
+private fun initFirebaseSafely(context: Context): FirebaseInitResult {
+    return try {
+        val appContext = context.applicationContext
+        if (FirebaseApp.getApps(appContext).isEmpty()) {
+            val initialized = FirebaseApp.initializeApp(appContext)
+            if (initialized == null && FirebaseApp.getApps(appContext).isEmpty()) {
+                return FirebaseInitResult(
+                    errorMessage = "Firebase configuration (google-services.json) is missing or invalid in this APK build.",
+                )
+            }
+        }
+        val auth = Firebase.auth
+        val rtdbUrl = appContext.getString(R.string.firebase_rtdb_url).trim()
+        val rtdb = if (rtdbUrl.startsWith("https://")) {
+            try {
+                FirebaseDatabase.getInstance(rtdbUrl)
+            } catch (_: Exception) {
+                FirebaseDatabase.getInstance()
+            }
+        } else {
+            FirebaseDatabase.getInstance()
+        }
+        FirebaseInitResult(auth = auth, database = rtdb)
+    } catch (e: Exception) {
+        FirebaseInitResult(
+            errorMessage = e.message ?: "Unable to initialize Firebase services.",
+        )
+    }
+}
+
 @Composable
 fun PulsePayRoot(
     onStatusBarDarkIcons: (Boolean) -> Unit = {},
 ) {
-    val auth = remember { Firebase.auth }
-    var currentUser by remember { mutableStateOf(auth.currentUser) }
+    val context = LocalContext.current
+    var initAttempt by remember { mutableIntStateOf(0) }
+    val firebaseInit = remember(context.applicationContext, initAttempt) {
+        initFirebaseSafely(context)
+    }
+
+    val auth = firebaseInit.auth
+    val rtdb = firebaseInit.database
+    if (auth == null || rtdb == null) {
+        LaunchedEffect(Unit) { onStatusBarDarkIcons(true) }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(ScreenBgTopMint)
+                .padding(24.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier.widthIn(max = 420.dp),
+            ) {
+                Text(
+                    text = "UONO PAY Setup Error",
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    color = EmeraldPrimary,
+                )
+                Text(
+                    text = firebaseInit.errorMessage
+                        ?: "Firebase could not be initialized on this device.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    textAlign = TextAlign.Center,
+                )
+                Button(
+                    onClick = { initAttempt += 1 },
+                    colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary),
+                ) {
+                    Text("Retry", fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        return
+    }
+
+    var currentUser by remember(auth) { mutableStateOf(auth.currentUser) }
     var pendingMobileHint by remember { mutableStateOf("") }
     var pendingReferralCode by remember { mutableStateOf("") }
-    val context = LocalContext.current
 
     DisposableEffect(auth) {
         val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
@@ -198,6 +275,7 @@ fun PulsePayRoot(
                     .windowInsetsPadding(WindowInsets.statusBars),
             ) {
                 AuthScreen(
+                    auth = auth,
                     onAuthSuccess = { mobile, referral ->
                         pendingMobileHint = mobile
                         pendingReferralCode = referral
@@ -208,14 +286,10 @@ fun PulsePayRoot(
         }
     } else {
         key(user.uid) {
-            val appContext = context.applicationContext
             val vm: PulsePayViewModel = viewModel(
                 key = user.uid,
                 factory = viewModelFactory {
                     initializer {
-                        val rtdb = FirebaseDatabase.getInstance(
-                            appContext.getString(R.string.firebase_rtdb_url),
-                        )
                         PulsePayViewModel(
                             repository = PulsePayRepository(db = rtdb, auth = auth),
                             currentUserId = user.uid,
@@ -329,10 +403,16 @@ private fun PulsePaySignedInApp(
     }
 
     val copyToClipboard: (String, String) -> Unit = { label, text ->
-        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
-        scope.launch {
-            snackbarHostState.showSnackbar("$label copied!")
+        try {
+            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            clipboard?.setPrimaryClip(ClipData.newPlainText(label, text))
+            scope.launch {
+                snackbarHostState.showSnackbar("$label copied!")
+            }
+        } catch (_: Exception) {
+            scope.launch {
+                snackbarHostState.showSnackbar("Could not copy $label")
+            }
         }
     }
 
@@ -359,8 +439,12 @@ private fun PulsePaySignedInApp(
             appendLine("IFSC: ${bank.ifscCode}")
             append("Amount: ₹${formatNumber(order.amount, 2)}")
         }
-        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText("Payment Details", details))
+        try {
+            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            clipboard?.setPrimaryClip(ClipData.newPlainText("Payment Details", details))
+        } catch (_: Exception) {
+            // Non-fatal
+        }
 
         try {
             val launchIntent = context.packageManager.getLaunchIntentForPackage(wallet.packageName)
@@ -583,7 +667,8 @@ private fun PulsePaySignedInApp(
                     }
 
                     orderFlowStep != OrderFlowStep.NONE && activeFlowOrder != null -> {
-                        val currentOrder = activeFlowOrder!!
+                        val currentOrder = activeFlowOrder
+                        if (currentOrder != null) {
                         AnimatedContent(
                             targetState = orderFlowStep,
                             transitionSpec = {
@@ -675,6 +760,7 @@ private fun PulsePaySignedInApp(
 
                                 OrderFlowStep.NONE -> Unit
                             }
+                        }
                         }
                     }
 

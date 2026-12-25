@@ -649,9 +649,13 @@ fun LockedOrderScreen(
                                     )
                                 }
                                 .clickable {
-                                    photoPicker.launch(
-                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                                    )
+                                    try {
+                                        photoPicker.launch(
+                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                        )
+                                    } catch (_: Exception) {
+                                        // Ignore if device has no image picker available
+                                    }
                                 }
                                 .testTag("upload_receipt_box"),
                             contentAlignment = Alignment.Center,

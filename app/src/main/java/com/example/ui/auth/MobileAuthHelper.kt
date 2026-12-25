@@ -75,7 +75,11 @@ object MobileAuthHelper {
     }
 
     fun signOut(auth: FirebaseAuth = Firebase.auth) {
-        auth.signOut()
+        try {
+            auth.signOut()
+        } catch (_: Exception) {
+            // Non-fatal
+        }
     }
 
     private fun friendlyAuthError(e: Exception): String = when (e) {

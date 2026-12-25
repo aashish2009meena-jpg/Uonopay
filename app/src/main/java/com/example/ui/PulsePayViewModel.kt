@@ -90,7 +90,7 @@ class PulsePayViewModel(
     private val globalError = MutableStateFlow<String?>(null)
     private val nowMillis = MutableStateFlow(System.currentTimeMillis())
     private val marketOrders = MutableStateFlow(repository.generateShuffledMarketOrders())
-    private val settlingInFlight = mutableSetOf<String>()
+    private val settlingInFlight = java.util.Collections.synchronizedSet(mutableSetOf<String>())
 
     private val _toastMessage = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val toastMessage = _toastMessage.asSharedFlow()
@@ -98,51 +98,6 @@ class PulsePayViewModel(
     val uiState: StateFlow<PulsePayUiState>
 
     init {
-        // Ensure new user gets ₹51 welcome bonus profile, unique user_<uid>, and tasks in Realtime DB
-        viewModelScope.launch {
-            repository.ensureUserProvisioned(
-                userId = currentUserId,
-                mobileHint = initialMobileHint,
-                referralCodeInput = initialReferralCode,
-            ).onFailure { err ->
-                Log.w(TAG, "Provisioning failed", err)
-                globalError.value = err.message ?: "Failed to initialize account"
-            }
-        }
-
-        // Real-time 1-second ticker that auto-credits due orders after 2 minutes
-        viewModelScope.launch {
-            while (true) {
-                val now = System.currentTimeMillis()
-                nowMillis.value = now
-                val snapshot = uiState.value
-                val due = snapshot.orderHistory.filter {
-                    it.status == "SETTLING" &&
-                        !it.isCredited &&
-                        it.id.isNotBlank() &&
-                        it.unlockAtMillis <= now &&
-                        !settlingInFlight.contains(it.id)
-                }
-                if (due.isNotEmpty() && snapshot.isLoaded) {
-                    settlingInFlight.addAll(due.map { it.id })
-                    repository.processDueSettlements(currentUserId, snapshot.profile, due)
-                        .onSuccess { credited ->
-                            credited.forEach { s ->
-                                val total = s.amount + s.reward
-                                _toastMessage.emit(
-                                    "${s.orderLevel} credited: ₹${formatAmount(s.amount)} + ₹${formatAmount(s.reward)} (₹${formatAmount(total)} total)"
-                                )
-                            }
-                        }
-                        .onFailure { err ->
-                            Log.w(TAG, "Settlement failed", err)
-                            settlingInFlight.removeAll(due.map { it.id }.toSet())
-                        }
-                }
-                delay(1000L)
-            }
-        }
-
         val profileFlow = repository.observeProfile(currentUserId)
             .catch { error -> handleStreamError("profile", error); emit(null) }
         val walletsFlow = repository.observePaymentTools(currentUserId)
@@ -201,6 +156,8 @@ class PulsePayViewModel(
             )
         }
 
+        // Initialize uiState BEFORE launching any coroutine on Dispatchers.Main.immediate
+        // so reading uiState.value inside init coroutines can never throw NullPointerException.
         uiState = combine(
             dataFlow,
             navFlow,
@@ -235,6 +192,51 @@ class PulsePayViewModel(
             started = SharingStarted.WhileSubscribed(5000L),
             initialValue = PulsePayUiState(),
         )
+
+        // Ensure new user gets ₹51 welcome bonus profile, unique user_<uid>, and tasks in Realtime DB
+        viewModelScope.launch {
+            repository.ensureUserProvisioned(
+                userId = currentUserId,
+                mobileHint = initialMobileHint,
+                referralCodeInput = initialReferralCode,
+            ).onFailure { err ->
+                Log.w(TAG, "Provisioning failed", err)
+                globalError.value = err.message ?: "Failed to initialize account"
+            }
+        }
+
+        // Real-time 1-second ticker that auto-credits due orders after 2 minutes
+        viewModelScope.launch {
+            while (true) {
+                delay(1000L)
+                val now = System.currentTimeMillis()
+                nowMillis.value = now
+                val snapshot = uiState.value
+                val due = snapshot.orderHistory.filter {
+                    it.status == "SETTLING" &&
+                        !it.isCredited &&
+                        it.id.isNotBlank() &&
+                        it.unlockAtMillis <= now &&
+                        !settlingInFlight.contains(it.id)
+                }
+                if (due.isNotEmpty() && snapshot.isLoaded) {
+                    settlingInFlight.addAll(due.map { it.id })
+                    repository.processDueSettlements(currentUserId, snapshot.profile, due)
+                        .onSuccess { credited ->
+                            credited.forEach { s ->
+                                val total = s.amount + s.reward
+                                _toastMessage.emit(
+                                    "${s.orderLevel} credited: ₹${formatAmount(s.amount)} + ₹${formatAmount(s.reward)} (₹${formatAmount(total)} total)"
+                                )
+                            }
+                        }
+                        .onFailure { err ->
+                            Log.w(TAG, "Settlement failed", err)
+                            settlingInFlight.removeAll(due.map { it.id }.toSet())
+                        }
+                }
+            }
+        }
     }
 
     private fun handleStreamError(stream: String, error: Throwable) {

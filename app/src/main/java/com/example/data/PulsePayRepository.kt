@@ -66,7 +66,12 @@ class PulsePayRepository(
         val ref = profileRef(userId)
         val listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
-                trySend(if (snapshot.exists()) snapshot.toWalletProfile(userId) else null)
+                val parsed = try {
+                    if (snapshot.exists()) snapshot.toWalletProfile(userId) else null
+                } catch (_: Exception) {
+                    null
+                }
+                trySend(parsed)
             }
 
             override fun onCancelled(error: DatabaseError) {
@@ -81,8 +86,13 @@ class PulsePayRepository(
         val ref = walletsRef(userId)
         val listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
-                val list = snapshot.children.mapNotNull { it.toPaymentTool() }
-                    .sortedBy { it.id }
+                val list = try {
+                    snapshot.children.mapNotNull {
+                        try { it.toPaymentTool() } catch (_: Exception) { null }
+                    }.sortedBy { it.id }
+                } catch (_: Exception) {
+                    emptyList()
+                }
                 trySend(list)
             }
 
@@ -98,8 +108,13 @@ class PulsePayRepository(
         val ref = ordersRef(userId)
         val listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
-                val list = snapshot.children.mapNotNull { it.toPendingSettlement() }
-                    .sortedByDescending { it.createdAtMillis }
+                val list = try {
+                    snapshot.children.mapNotNull {
+                        try { it.toPendingSettlement() } catch (_: Exception) { null }
+                    }.sortedByDescending { it.createdAtMillis }
+                } catch (_: Exception) {
+                    emptyList()
+                }
                 trySend(list)
             }
 
@@ -115,8 +130,13 @@ class PulsePayRepository(
         val ref = transactionsRef(userId)
         val listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
-                val list = snapshot.children.mapNotNull { it.toWalletTransaction() }
-                    .sortedByDescending { it.timestampMillis }
+                val list = try {
+                    snapshot.children.mapNotNull {
+                        try { it.toWalletTransaction() } catch (_: Exception) { null }
+                    }.sortedByDescending { it.timestampMillis }
+                } catch (_: Exception) {
+                    emptyList()
+                }
                 trySend(list)
             }
 
@@ -132,8 +152,13 @@ class PulsePayRepository(
         val ref = tasksRef(userId)
         val listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
-                val list = snapshot.children.mapNotNull { it.toDailyTask() }
-                    .sortedBy { it.id }
+                val list = try {
+                    snapshot.children.mapNotNull {
+                        try { it.toDailyTask() } catch (_: Exception) { null }
+                    }.sortedBy { it.id }
+                } catch (_: Exception) {
+                    emptyList()
+                }
                 trySend(list)
             }
 
@@ -149,8 +174,13 @@ class PulsePayRepository(
         val ref = teamRef(userId)
         val listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
-                val list = snapshot.children.mapNotNull { it.toTeamMember() }
-                    .sortedByDescending { it.joinedAtMillis }
+                val list = try {
+                    snapshot.children.mapNotNull {
+                        try { it.toTeamMember() } catch (_: Exception) { null }
+                    }.sortedByDescending { it.joinedAtMillis }
+                } catch (_: Exception) {
+                    emptyList()
+                }
                 trySend(list)
             }
 
