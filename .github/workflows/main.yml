@@ -57,6 +57,8 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
 
       - name: Verify google-services.json and prepare debug.keystore
         working-directory: ${{ steps.dirs.outputs.dir }}
@@ -101,9 +103,37 @@ jobs:
             gradle :app:assembleDebug --no-daemon --stacktrace
           fi
 
+      - name: Align, sign (v1+v2+v3), and verify APK
+        working-directory: ${{ steps.dirs.outputs.dir }}
+        run: |
+          ANDROID_SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          BT=$(find "$ANDROID_SDK/build-tools" -maxdepth 1 -mindepth 1 -type d | sort -V | tail -n 1)
+          RAW_APK="app/build/outputs/apk/debug/app-debug.apk"
+          ALIGNED_APK="app/build/outputs/apk/debug/app-aligned.apk"
+          FINAL_APK="app/build/outputs/apk/debug/UONO-PAY.apk"
+          if [ ! -s "$RAW_APK" ]; then
+            echo "ERROR: Built APK not found at $RAW_APK"
+            exit 1
+          fi
+          "$BT/zipalign" -f -P 16 4 "$RAW_APK" "$ALIGNED_APK"
+          "$BT/apksigner" sign \
+            --ks debug.keystore \
+            --ks-pass pass:android \
+            --key-pass pass:android \
+            --ks-key-alias androiddebugkey \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out "$FINAL_APK" \
+            "$ALIGNED_APK"
+          rm -f "$ALIGNED_APK"
+          "$BT/apksigner" verify --min-sdk-version 21 --verbose "$FINAL_APK" > /tmp/verify.log 2>&1
+          head -n 12 /tmp/verify.log
+          ls -lh "$FINAL_APK"
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: uono-pay-debug-apk
-          path: ${{ steps.dirs.outputs.dir }}/app/build/outputs/apk/debug/*.apk
+          path: ${{ steps.dirs.outputs.dir }}/app/build/outputs/apk/debug/UONO-PAY.apk
           retention-days: 30
