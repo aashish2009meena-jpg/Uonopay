@@ -60,16 +60,23 @@ jobs:
 
       - name: Verify google-services.json and prepare debug.keystore
         working-directory: ${{ steps.dirs.outputs.dir }}
+        env:
+          GOOGLE_SERVICES_JSON_B64: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}
         run: |
+          mkdir -p app
           if [ ! -f app/google-services.json ]; then
             FOUND_GS=$(find "${GITHUB_WORKSPACE}" -maxdepth 4 -name "google-services.json" | head -n 1 || true)
             if [ -n "$FOUND_GS" ]; then
               echo "Found misplaced google-services.json at $FOUND_GS — copying to $(pwd)/app/google-services.json"
               cp "$FOUND_GS" app/google-services.json
+            elif [ -n "${GOOGLE_SERVICES_JSON_B64:-}" ]; then
+              echo "Decoding google-services.json from GOOGLE_SERVICES_JSON_B64 secret..."
+              printf '%s' "$GOOGLE_SERVICES_JSON_B64" | tr -d '\r\n ' | base64 -d > app/google-services.json
             fi
           fi
-          if [ ! -f app/google-services.json ]; then
-            echo "ERROR: app/google-services.json is missing in $(pwd)/app/! Commit Uonopay/app/google-services.json first."
+          if [ ! -s app/google-services.json ]; then
+            echo "ERROR: $(pwd)/app/google-services.json is missing and GOOGLE_SERVICES_JSON_B64 secret is not set!"
+            echo "Fix either: (1) Commit app/google-services.json to main, or (2) Add GitHub Secret GOOGLE_SERVICES_JSON_B64."
             ls -la app || true
             exit 1
           fi
