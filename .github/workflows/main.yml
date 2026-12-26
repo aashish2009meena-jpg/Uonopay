@@ -13,11 +13,19 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up JDK 17
+      - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
+
+      - name: Set up Android SDK and accept licenses
+        uses: android-actions/setup-android@v3
+
+      - name: Accept Android SDK licenses and install API 37
+        run: |
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "platforms;android-37" "build-tools;37.0.0" >/dev/null 2>&1 || true
 
       - name: Detect project directory
         id: dirs
@@ -27,8 +35,14 @@ jobs:
           elif [ -f "gradlew" ]; then
             echo "dir=." >> "$GITHUB_OUTPUT"
           else
-            echo "ERROR: gradlew not found in root or Uonopay/"
-            exit 1
+            FOUND=$(find . -maxdepth 3 -name "gradlew" | head -n 1 || true)
+            if [ -n "$FOUND" ]; then
+              echo "dir=$(dirname "$FOUND")" >> "$GITHUB_OUTPUT"
+            else
+              echo "ERROR: gradlew not found in repository!"
+              ls -la
+              exit 1
+            fi
           fi
 
       - name: Setup Gradle
@@ -38,7 +52,15 @@ jobs:
         working-directory: ${{ steps.dirs.outputs.dir }}
         run: |
           if [ ! -f app/google-services.json ]; then
-            echo "ERROR: app/google-services.json is missing! Add it before building."
+            FOUND_GS=$(find "${GITHUB_WORKSPACE}" -maxdepth 4 -name "google-services.json" | head -n 1 || true)
+            if [ -n "$FOUND_GS" ]; then
+              echo "Found misplaced google-services.json at $FOUND_GS — copying to $(pwd)/app/google-services.json"
+              cp "$FOUND_GS" app/google-services.json
+            fi
+          fi
+          if [ ! -f app/google-services.json ]; then
+            echo "ERROR: app/google-services.json is missing in $(pwd)/app/! Commit Uonopay/app/google-services.json first."
+            ls -la app || true
             exit 1
           fi
           if [ ! -f debug.keystore ]; then
@@ -56,7 +78,11 @@ jobs:
         working-directory: ${{ steps.dirs.outputs.dir }}
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleDebug --no-daemon
+          if [ -f gradle/wrapper/gradle-wrapper.jar ]; then
+            ./gradlew :app:assembleDebug --no-daemon --stacktrace
+          else
+            gradle :app:assembleDebug --no-daemon --stacktrace
+          fi
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
