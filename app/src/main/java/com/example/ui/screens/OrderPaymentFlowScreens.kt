@@ -29,6 +29,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -43,10 +44,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -340,6 +343,7 @@ fun PaymentTasksScreen(
     onAfterPaymentClick: () -> Unit,
     onCancelOrder: () -> Unit,
     onLockOrder: () -> Unit,
+    onCopyField: (label: String, value: String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     var showCancelConfirm by remember { mutableStateOf(false) }
@@ -383,6 +387,9 @@ fun PaymentTasksScreen(
                         BeneficiaryFieldRow(
                             label = "Name",
                             value = beneficiaryName,
+                            copyValue = beneficiaryName,
+                            copyTestTag = "copy_name_button",
+                            onCopy = { onCopyField("Account Name", it) },
                         )
                         BeneficiaryFieldRow(
                             label = "Bank",
@@ -390,11 +397,17 @@ fun PaymentTasksScreen(
                         )
                         BeneficiaryFieldRow(
                             label = "Account Number",
-                            value = bankAccount.maskedAccount,
+                            value = bankAccount.accountNumber,
+                            copyValue = bankAccount.accountNumber,
+                            copyTestTag = "copy_account_button",
+                            onCopy = { onCopyField("Account Number", it) },
                         )
                         BeneficiaryFieldRow(
                             label = "IFSC Code",
-                            value = bankAccount.maskedIfsc,
+                            value = bankAccount.ifscCode,
+                            copyValue = bankAccount.ifscCode,
+                            copyTestTag = "copy_ifsc_button",
+                            onCopy = { onCopyField("IFSC Code", it) },
                         )
 
                         Spacer(modifier = Modifier.height(2.dp))
@@ -498,7 +511,7 @@ fun PaymentTasksScreen(
                                     )
                                 }
                                 Text(
-                                    text = "① Tap [Go to payment] to open your selected UPI app with full beneficiary details copied.",
+                                    text = "① Tap [Go to payment] to open your UPI payment screen directly with full Account, IFSC & Name prefilled. You can also copy each detail above.",
                                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, lineHeight = 18.sp),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -563,6 +576,7 @@ fun LockedOrderScreen(
     onUtrChange: (String) -> Unit,
     onSubmit: () -> Unit,
     onCancelOrder: () -> Unit,
+    onCopyField: (label: String, value: String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     var showCancelConfirm by remember { mutableStateOf(false) }
@@ -616,6 +630,9 @@ fun LockedOrderScreen(
                         BeneficiaryFieldRow(
                             label = "Name",
                             value = beneficiaryName,
+                            copyValue = beneficiaryName,
+                            copyTestTag = "locked_copy_name_button",
+                            onCopy = { onCopyField("Account Name", it) },
                         )
                         BeneficiaryFieldRow(
                             label = "Bank",
@@ -623,11 +640,17 @@ fun LockedOrderScreen(
                         )
                         BeneficiaryFieldRow(
                             label = "Account Number",
-                            value = bankAccount.maskedAccount,
+                            value = bankAccount.accountNumber,
+                            copyValue = bankAccount.accountNumber,
+                            copyTestTag = "locked_copy_account_button",
+                            onCopy = { onCopyField("Account Number", it) },
                         )
                         BeneficiaryFieldRow(
                             label = "IFSC Code",
-                            value = bankAccount.maskedIfsc,
+                            value = bankAccount.ifscCode,
+                            copyValue = bankAccount.ifscCode,
+                            copyTestTag = "locked_copy_ifsc_button",
+                            onCopy = { onCopyField("IFSC Code", it) },
                         )
 
                         Spacer(modifier = Modifier.height(4.dp))
@@ -1033,33 +1056,81 @@ private fun PaymentStepperHeader(systemCheckActive: Boolean) {
 private fun BeneficiaryFieldRow(
     label: String,
     value: String,
+    copyValue: String? = null,
+    copyTestTag: String? = null,
+    onCopy: ((String) -> Unit)? = null,
 ) {
+    var justCopied by remember(copyValue) { mutableStateOf(false) }
+
+    LaunchedEffect(justCopied) {
+        if (justCopied) {
+            delay(1500L)
+            justCopied = false
+        }
+    }
+
+    val hasCopy = onCopy != null && !copyValue.isNullOrBlank()
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(EmeraldTintCard)
-            .padding(horizontal = 16.dp, vertical = 15.dp),
+            .padding(
+                start = 14.dp,
+                end = if (hasCopy) 4.dp else 14.dp,
+                top = if (hasCopy) 4.dp else 14.dp,
+                bottom = if (hasCopy) 4.dp else 14.dp,
+            ),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.bodyLarge.copy(
+            style = MaterialTheme.typography.bodyMedium.copy(
                 fontWeight = FontWeight.Medium,
             ),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(modifier = Modifier.width(12.dp))
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodyLarge.copy(
-                fontWeight = FontWeight.Bold,
-            ),
-            color = MaterialTheme.colorScheme.onBackground,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
+        Spacer(modifier = Modifier.width(8.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.End,
+            modifier = Modifier.weight(1f),
+        ) {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                ),
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            if (hasCopy) {
+                IconButton(
+                    onClick = {
+                        onCopy?.invoke(copyValue!!)
+                        justCopied = true
+                    },
+                    modifier = if (copyTestTag != null) {
+                        Modifier.testTag(copyTestTag)
+                    } else {
+                        Modifier
+                    },
+                ) {
+                    Icon(
+                        imageVector = if (justCopied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
+                        contentDescription = if (justCopied) "$label copied" else "Copy $label",
+                        tint = EmeraldPrimary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+        }
     }
 }
 

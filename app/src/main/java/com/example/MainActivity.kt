@@ -543,7 +543,7 @@ private fun PulsePaySignedInApp(
         }
     }
 
-    val launchSelectedWalletWithDetails: (PaymentWalletOption, MarketOrder, String, BankAccountOption) -> Unit = { wallet, order, holderName, bank ->
+    val launchSelectedWalletWithDetails: (PaymentWalletOption, MarketOrder, String, String, BankAccountOption) -> Unit = { wallet, order, orderRefId, holderName, bank ->
         val details = buildString {
             appendLine("Name: $holderName")
             appendLine("Bank: ${bank.bankName}")
@@ -558,22 +558,79 @@ private fun PulsePaySignedInApp(
             // Non-fatal
         }
 
-        try {
-            val launchIntent = context.packageManager.getLaunchIntentForPackage(wallet.packageName)
-            if (launchIntent != null) {
-                launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                context.startActivity(launchIntent)
+        // Standard NPCI UPI bank-account deep link (account@ifsc.ifsc.npci) to open payment screen directly
+        val upiVpa = "${bank.accountNumber}@${bank.ifscCode}.ifsc.npci"
+        val formattedAmount = String.format(java.util.Locale.US, "%.2f", order.amount)
+        val upiUri = Uri.Builder()
+            .scheme("upi")
+            .authority("pay")
+            .appendQueryParameter("pa", upiVpa)
+            .appendQueryParameter("pn", holderName)
+            .appendQueryParameter("am", formattedAmount)
+            .appendQueryParameter("cu", "INR")
+            .appendQueryParameter("tn", "Order $orderRefId")
+            .build()
+
+        val targetedUpiIntent = Intent(Intent.ACTION_VIEW, upiUri).apply {
+            setPackage(wallet.packageName)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+
+        val pm = context.packageManager
+        val openedDirect = try {
+            if (targetedUpiIntent.resolveActivity(pm) != null) {
+                context.startActivity(targetedUpiIntent)
                 scope.launch {
-                    snackbarHostState.showSnackbar("Full ${bank.bankName} details copied • Opening ${wallet.displayName}")
+                    snackbarHostState.showSnackbar("Opening ${wallet.displayName} payment screen • Details copied")
                 }
+                true
             } else {
-                scope.launch {
-                    snackbarHostState.showSnackbar("Full ${bank.bankName} details copied! (${wallet.displayName} not installed)")
-                }
+                false
             }
         } catch (_: Exception) {
-            scope.launch {
-                snackbarHostState.showSnackbar("Details copied to clipboard")
+            false
+        }
+
+        if (!openedDirect) {
+            val genericUpiIntent = Intent(Intent.ACTION_VIEW, upiUri).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            val openedChooser = try {
+                if (genericUpiIntent.resolveActivity(pm) != null) {
+                    val chooser = Intent.createChooser(genericUpiIntent, "Pay ₹$formattedAmount via UPI").apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    context.startActivity(chooser)
+                    scope.launch {
+                        snackbarHostState.showSnackbar("Select UPI app to pay • Full ${bank.bankName} details copied")
+                    }
+                    true
+                } else {
+                    false
+                }
+            } catch (_: Exception) {
+                false
+            }
+
+            if (!openedChooser) {
+                try {
+                    val launchIntent = pm.getLaunchIntentForPackage(wallet.packageName)
+                    if (launchIntent != null) {
+                        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        context.startActivity(launchIntent)
+                        scope.launch {
+                            snackbarHostState.showSnackbar("Full ${bank.bankName} details copied • Paste in ${wallet.displayName} Bank Transfer")
+                        }
+                    } else {
+                        scope.launch {
+                            snackbarHostState.showSnackbar("Full ${bank.bankName} details copied! (${wallet.displayName} not installed)")
+                        }
+                    }
+                } catch (_: Exception) {
+                    scope.launch {
+                        snackbarHostState.showSnackbar("Full ${bank.bankName} details copied to clipboard")
+                    }
+                }
             }
         }
     }
@@ -871,6 +928,7 @@ private fun PulsePaySignedInApp(
                                         launchSelectedWalletWithDetails(
                                             chosenWallet ?: PaymentWalletOption.PHONEPE,
                                             currentOrder,
+                                            activeOrderRefId,
                                             activeBeneficiaryName,
                                             activeBankAccount,
                                         )
@@ -902,6 +960,9 @@ private fun PulsePaySignedInApp(
                                             stage = "LOCKED",
                                         )
                                         orderFlowStep = OrderFlowStep.LOCKED_ORDER
+                                    },
+                                    onCopyField = { label, value ->
+                                        copyToClipboard(label, value)
                                     },
                                 )
 
@@ -939,6 +1000,9 @@ private fun PulsePaySignedInApp(
                                             bankIndex = activeBankIndex,
                                         )
                                         resetOrderFlow()
+                                    },
+                                    onCopyField = { label, value ->
+                                        copyToClipboard(label, value)
                                     },
                                 )
 
