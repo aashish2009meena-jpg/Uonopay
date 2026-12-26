@@ -64,6 +64,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.data.MarketOrder
+import com.example.data.PendingSettlement
 import com.example.data.PulsePayRepository
 import com.example.ui.AppTab
 import com.example.ui.PulsePayViewModel
@@ -262,19 +263,22 @@ fun PulsePayRoot(
         return
     }
 
+    val isResettingPassword by MobileAuthHelper.isPasswordResetInProgress.collectAsStateWithLifecycle()
     var currentUser by remember(auth) { mutableStateOf(auth.currentUser) }
     var pendingMobileHint by remember { mutableStateOf("") }
     var pendingReferralCode by remember { mutableStateOf("") }
 
     DisposableEffect(auth) {
         val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
-            currentUser = firebaseAuth.currentUser
+            if (!MobileAuthHelper.isPasswordResetInProgress.value) {
+                currentUser = firebaseAuth.currentUser
+            }
         }
         auth.addAuthStateListener(listener)
         onDispose { auth.removeAuthStateListener(listener) }
     }
 
-    val user = currentUser
+    val user = if (isResettingPassword) null else currentUser
     if (user == null) {
         LaunchedEffect(Unit) { onStatusBarDarkIcons(true) }
         Scaffold(
@@ -290,6 +294,7 @@ fun PulsePayRoot(
             ) {
                 AuthScreen(
                     auth = auth,
+                    database = rtdb,
                     onAuthSuccess = { mobile, referral ->
                         pendingMobileHint = mobile
                         pendingReferralCode = referral
@@ -349,12 +354,15 @@ private fun PulsePaySignedInApp(
     // 3-step Order Payment Flow state
     var orderFlowStep by remember { mutableStateOf(OrderFlowStep.NONE) }
     var activeFlowOrder by remember { mutableStateOf<MarketOrder?>(null) }
+    var activeHistoryOrderId by remember { mutableStateOf("") }
     var activeOrderRefId by remember { mutableStateOf("") }
     var activeBeneficiaryName by remember { mutableStateOf(PaymentBeneficiaryConfig.beneficiaryNameForOrder(0)) }
+    var activeBankIndex by remember { mutableIntStateOf(0) }
     var activeBankAccount by remember { mutableStateOf(PaymentBeneficiaryConfig.accountForOrder(0)) }
     var orderCursor by remember { mutableIntStateOf(Random.nextInt(0, 1000)) }
     var lastOrderSuffix by remember { mutableIntStateOf(-1) }
     var chosenWallet by remember { mutableStateOf<PaymentWalletOption?>(null) }
+    var pendingLockAfterWallet by remember { mutableStateOf(false) }
     var countdownSeconds by remember { mutableIntStateOf(300) }
     var systemCheckActive by remember { mutableStateOf(false) }
     var receiptUri by remember { mutableStateOf<Uri?>(null) }
@@ -387,6 +395,9 @@ private fun PulsePaySignedInApp(
     val resetOrderFlow: () -> Unit = {
         orderFlowStep = OrderFlowStep.NONE
         activeFlowOrder = null
+        activeHistoryOrderId = ""
+        activeBankIndex = 0
+        pendingLockAfterWallet = false
         systemCheckActive = false
         receiptUri = null
         utrInput = ""
@@ -404,15 +415,80 @@ private fun PulsePaySignedInApp(
                 suffix = Random.nextInt(1000, 10000)
             }
             lastOrderSuffix = suffix
-            activeOrderRefId = "PP${order.level}${System.currentTimeMillis().toString().takeLast(4)}$suffix"
-            activeBeneficiaryName = PaymentBeneficiaryConfig.beneficiaryNameForOrder(orderCursor)
-            activeBankAccount = PaymentBeneficiaryConfig.accountForOrder(orderCursor)
+            val refId = "PP${order.level}${System.currentTimeMillis().toString().takeLast(4)}$suffix"
+            val benName = PaymentBeneficiaryConfig.beneficiaryNameForOrder(orderCursor)
+            val bankIdx = ((orderCursor % PaymentBeneficiaryConfig.BANK_ACCOUNTS.size) + PaymentBeneficiaryConfig.BANK_ACCOUNTS.size) % PaymentBeneficiaryConfig.BANK_ACCOUNTS.size
+            activeOrderRefId = refId
+            activeBeneficiaryName = benName
+            activeBankIndex = bankIdx
+            activeBankAccount = PaymentBeneficiaryConfig.accountForOrder(bankIdx)
             chosenWallet = null
+            pendingLockAfterWallet = false
             countdownSeconds = 300
             systemCheckActive = false
             receiptUri = null
             utrInput = ""
+            activeHistoryOrderId = vm.createPendingOrder(
+                order = order,
+                orderRefId = refId,
+                beneficiaryName = benName,
+                bankIndex = bankIdx,
+            )
             orderFlowStep = OrderFlowStep.CHOOSE_WALLET
+        }
+    }
+
+    val addedProviders = remember(state.paymentTools) {
+        state.paymentTools.map { it.provider }.toSet()
+    }
+
+    val reopenHistoryOrder: (PendingSettlement, Boolean) -> Unit = { item, targetLock ->
+        if (state.paymentTools.isEmpty()) {
+            activeModal = ActiveModal.WALLET_REQUIRED
+        } else {
+            val reconstructed = MarketOrder(
+                id = item.createdAtMillis,
+                level = item.orderLevel.ifBlank { "L1" },
+                type = item.orderType.ifBlank { "BUY" },
+                amount = item.amount,
+                quantity = 1,
+                reward = item.reward,
+            )
+            val benName = item.beneficiaryName.ifBlank { PaymentBeneficiaryConfig.beneficiaryNameForOrder(item.bankIndex) }
+            activeHistoryOrderId = item.id
+            activeFlowOrder = reconstructed
+            activeOrderRefId = item.orderRefId
+            activeBeneficiaryName = benName
+            activeBankIndex = item.bankIndex
+            activeBankAccount = PaymentBeneficiaryConfig.accountForOrder(item.bankIndex)
+            val matchedWallet = PaymentWalletOption.entries.firstOrNull { opt ->
+                opt.displayName.equals(item.walletProvider, ignoreCase = true) &&
+                    addedProviders.any { added -> added.equals(opt.displayName, ignoreCase = true) }
+            }
+            chosenWallet = matchedWallet
+            val remSec = ((item.unlockAtMillis - System.currentTimeMillis()) / 1000L).toInt()
+            countdownSeconds = if (remSec > 0) remSec.coerceAtMost(300) else 300
+            receiptUri = null
+            utrInput = ""
+
+            if (matchedWallet == null) {
+                pendingLockAfterWallet = targetLock || item.stage == "LOCKED"
+                systemCheckActive = false
+                orderFlowStep = OrderFlowStep.CHOOSE_WALLET
+            } else if (targetLock || item.stage == "LOCKED") {
+                pendingLockAfterWallet = false
+                systemCheckActive = true
+                vm.updatePendingOrderStage(
+                    orderId = item.id,
+                    walletProvider = matchedWallet.displayName,
+                    stage = "LOCKED",
+                )
+                orderFlowStep = OrderFlowStep.LOCKED_ORDER
+            } else {
+                pendingLockAfterWallet = false
+                systemCheckActive = false
+                orderFlowStep = OrderFlowStep.PAYMENT_TASK
+            }
         }
     }
 
@@ -442,6 +518,28 @@ private fun PulsePaySignedInApp(
             context.startActivity(Intent.createChooser(sendIntent, "Share Referral Code"))
         } catch (_: Exception) {
             copyToClipboard("Referral code", code)
+        }
+    }
+
+    val openTelegramSupport: () -> Unit = {
+        val handle = context.getString(R.string.support_telegram_handle)
+        val webUrl = context.getString(R.string.support_telegram_url)
+        val username = handle.removePrefix("@")
+        val tgDeepLink = Intent(Intent.ACTION_VIEW, Uri.parse("tg://resolve?domain=$username")).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        val webLink = Intent(Intent.ACTION_VIEW, Uri.parse(webUrl)).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        try {
+            context.startActivity(tgDeepLink)
+        } catch (_: Exception) {
+            try {
+                context.startActivity(webLink)
+            } catch (_: Exception) {
+                copyToClipboard("Support ID", handle)
+                activeModal = ActiveModal.SUPPORT
+            }
         }
     }
 
@@ -491,10 +589,6 @@ private fun PulsePaySignedInApp(
 
     val activeTaskCount = remember(state.tasks) {
         state.tasks.count { !it.isClaimed }
-    }
-
-    val addedProviders = remember(state.paymentTools) {
-        state.paymentTools.map { it.provider }.toSet()
     }
 
     val nextSettlementSeconds = remember(state.pendingSettlements, state.nowMillis) {
@@ -745,8 +839,21 @@ private fun PulsePaySignedInApp(
                                     onSelectWallet = { chosenWallet = it },
                                     onBack = resetOrderFlow,
                                     onConfirm = {
-                                        if (chosenWallet != null) {
-                                            orderFlowStep = OrderFlowStep.PAYMENT_TASK
+                                        val picked = chosenWallet
+                                        if (picked != null) {
+                                            val goLocked = pendingLockAfterWallet
+                                            pendingLockAfterWallet = false
+                                            vm.updatePendingOrderStage(
+                                                orderId = activeHistoryOrderId,
+                                                walletProvider = picked.displayName,
+                                                stage = if (goLocked) "LOCKED" else "PENDING",
+                                            )
+                                            if (goLocked) {
+                                                systemCheckActive = true
+                                                orderFlowStep = OrderFlowStep.LOCKED_ORDER
+                                            } else {
+                                                orderFlowStep = OrderFlowStep.PAYMENT_TASK
+                                            }
                                         }
                                     },
                                 )
@@ -770,6 +877,11 @@ private fun PulsePaySignedInApp(
                                     },
                                     onAfterPaymentClick = {
                                         systemCheckActive = true
+                                        vm.updatePendingOrderStage(
+                                            orderId = activeHistoryOrderId,
+                                            walletProvider = (chosenWallet ?: PaymentWalletOption.PHONEPE).displayName,
+                                            stage = "LOCKED",
+                                        )
                                         orderFlowStep = OrderFlowStep.LOCKED_ORDER
                                     },
                                     onCancelOrder = {
@@ -778,10 +890,17 @@ private fun PulsePaySignedInApp(
                                             orderRefId = activeOrderRefId,
                                             beneficiaryName = activeBeneficiaryName,
                                             walletProvider = (chosenWallet ?: PaymentWalletOption.PHONEPE).displayName,
+                                            existingOrderId = activeHistoryOrderId,
+                                            bankIndex = activeBankIndex,
                                         )
                                         resetOrderFlow()
                                     },
                                     onLockOrder = {
+                                        vm.updatePendingOrderStage(
+                                            orderId = activeHistoryOrderId,
+                                            walletProvider = (chosenWallet ?: PaymentWalletOption.PHONEPE).displayName,
+                                            stage = "LOCKED",
+                                        )
                                         orderFlowStep = OrderFlowStep.LOCKED_ORDER
                                     },
                                 )
@@ -805,6 +924,8 @@ private fun PulsePaySignedInApp(
                                             beneficiaryName = activeBeneficiaryName,
                                             walletProvider = (chosenWallet ?: PaymentWalletOption.PHONEPE).displayName,
                                             utrNumber = utrInput,
+                                            existingOrderId = activeHistoryOrderId,
+                                            bankIndex = activeBankIndex,
                                         )
                                         resetOrderFlow()
                                     },
@@ -814,6 +935,8 @@ private fun PulsePaySignedInApp(
                                             orderRefId = activeOrderRefId,
                                             beneficiaryName = activeBeneficiaryName,
                                             walletProvider = (chosenWallet ?: PaymentWalletOption.PHONEPE).displayName,
+                                            existingOrderId = activeHistoryOrderId,
+                                            bankIndex = activeBankIndex,
                                         )
                                         resetOrderFlow()
                                     },
@@ -844,7 +967,7 @@ private fun PulsePaySignedInApp(
                                     onTasksClick = { activeModal = ActiveModal.TASKS },
                                     onTeamClick = { showTeamScreen = true },
                                     onOrderClick = vm::openOrderHistory,
-                                    onSupportClick = { activeModal = ActiveModal.SUPPORT },
+                                    onSupportClick = openTelegramSupport,
                                 )
 
                                 AppTab.PAYMENT -> PaymentToolScreen(
@@ -853,7 +976,7 @@ private fun PulsePaySignedInApp(
                                     onAddClick = startAddWalletFlow,
                                     onRiskCheck = vm::runRiskCheck,
                                     onDeleteTool = vm::deletePaymentTool,
-                                    onSupportClick = { activeModal = ActiveModal.SUPPORT },
+                                    onSupportClick = openTelegramSupport,
                                 )
 
                                 AppTab.MARKET -> MarketScreen(
@@ -873,21 +996,40 @@ private fun PulsePaySignedInApp(
                                     onSearchChange = vm::updateMarketSearch,
                                     onRefresh = vm::refreshMarket,
                                     onClaimOrder = openOrderFlow,
-                                    onSupportClick = { activeModal = ActiveModal.SUPPORT },
+                                    onOpenHistoryOrder = { item -> reopenHistoryOrder(item, false) },
+                                    onLockHistoryOrder = { item -> reopenHistoryOrder(item, true) },
+                                    onCancelHistoryOrder = { item ->
+                                        vm.cancelOrderToHistory(
+                                            order = MarketOrder(
+                                                id = item.createdAtMillis,
+                                                level = item.orderLevel,
+                                                type = item.orderType,
+                                                amount = item.amount,
+                                                quantity = 1,
+                                                reward = item.reward,
+                                            ),
+                                            orderRefId = item.orderRefId,
+                                            beneficiaryName = item.beneficiaryName,
+                                            walletProvider = item.walletProvider,
+                                            existingOrderId = item.id,
+                                            bankIndex = item.bankIndex,
+                                        )
+                                    },
+                                    onSupportClick = openTelegramSupport,
                                 )
 
                                 AppTab.STATISTICS -> StatisticsScreen(
                                     profile = state.profile,
                                     onRefreshRate = vm::refreshUsdtRate,
                                     onToggleSelling = vm::toggleSellingActive,
-                                    onSupportClick = { activeModal = ActiveModal.SUPPORT },
+                                    onSupportClick = openTelegramSupport,
                                 )
 
                                 AppTab.MY -> MyAssetScreen(
                                     profile = state.profile,
                                     onWalletClick = { activeModal = ActiveModal.LEDGER },
                                     onIntegralClick = { activeModal = ActiveModal.INTEGRAL },
-                                    onServiceClick = { activeModal = ActiveModal.SUPPORT },
+                                    onServiceClick = openTelegramSupport,
                                     onMessageClick = { activeModal = ActiveModal.MESSAGES },
                                     onPinClick = { activeModal = ActiveModal.PIN },
                                     onTutorialClick = { activeModal = ActiveModal.TUTORIAL },
@@ -965,6 +1107,21 @@ private fun PulsePaySignedInApp(
         )
         ActiveModal.SUPPORT -> SupportTutorialDialog(
             isTutorial = false,
+            onOpenSupportLink = {
+                val url = context.getString(R.string.support_telegram_url)
+                val handle = context.getString(R.string.support_telegram_handle)
+                try {
+                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    context.startActivity(intent)
+                } catch (_: Exception) {
+                    copyToClipboard("Support ID", handle)
+                }
+            },
+            onCopySupportHandle = {
+                copyToClipboard("Support ID", context.getString(R.string.support_telegram_handle))
+            },
             onDismiss = { activeModal = ActiveModal.NONE },
         )
         ActiveModal.TUTORIAL -> SupportTutorialDialog(

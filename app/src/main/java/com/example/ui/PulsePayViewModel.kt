@@ -187,7 +187,7 @@ class PulsePayViewModel(
             loadErrorState,
         ) { history, team, now, gErr, lErr ->
             HistorySnapshot(
-                pending = history.filter { it.status == "SETTLING" && !it.isCredited },
+                pending = history.filter { it.status == "SETTLING" && !it.isCredited && it.utrNumber.isNotBlank() },
                 history = history,
                 team = team,
                 now = now,
@@ -246,6 +246,7 @@ class PulsePayViewModel(
                 val due = snapshot.orderHistory.filter {
                     it.status == "SETTLING" &&
                         !it.isCredited &&
+                        it.utrNumber.isNotBlank() &&
                         it.id.isNotBlank() &&
                         it.unlockAtMillis <= now &&
                         !settlingInFlight.contains(it.id)
@@ -421,6 +422,9 @@ class PulsePayViewModel(
         val profile = uiState.value.profile
         pinGateError.value = null
         if (repository.verifySecurityPin(profile, pin)) {
+            viewModelScope.launch {
+                repository.syncPinRecoveryIfAvailable(currentUserId, pin)
+            }
             onSuccess()
         } else {
             pinGateError.value = "Incorrect Wallet PIN. Please try again."
@@ -479,12 +483,54 @@ class PulsePayViewModel(
         }
     }
 
+    fun createPendingOrder(
+        order: MarketOrder,
+        orderRefId: String,
+        beneficiaryName: String,
+        bankIndex: Int,
+    ): String {
+        val profile = uiState.value.profile
+        val orderId = repository.newOrderKey(currentUserId)
+        viewModelScope.launch {
+            repository.createPendingOrder(
+                userId = currentUserId,
+                orderId = orderId,
+                profile = profile,
+                order = order,
+                orderRefId = orderRefId,
+                beneficiaryName = beneficiaryName,
+                bankIndex = bankIndex,
+            ).onFailure { err ->
+                Log.w(TAG, "Could not create pending order", err)
+            }
+        }
+        return orderId
+    }
+
+    fun updatePendingOrderStage(
+        orderId: String,
+        walletProvider: String? = null,
+        stage: String? = null,
+    ) {
+        if (orderId.isBlank()) return
+        viewModelScope.launch {
+            repository.updateOrderStage(
+                userId = currentUserId,
+                orderId = orderId,
+                walletProvider = walletProvider,
+                stage = stage,
+            )
+        }
+    }
+
     fun submitOrderWith2MinCredit(
         order: MarketOrder,
         orderRefId: String,
         beneficiaryName: String,
         walletProvider: String,
         utrNumber: String,
+        existingOrderId: String = "",
+        bankIndex: Int = 0,
     ) {
         val profile = uiState.value.profile
         viewModelScope.launch {
@@ -499,6 +545,8 @@ class PulsePayViewModel(
                 beneficiaryName = beneficiaryName,
                 walletProvider = walletProvider,
                 utrNumber = utrNumber,
+                existingOrderId = existingOrderId,
+                bankIndex = bankIndex,
             ).onSuccess {
                 advanceTaskByTitle("Receive RP Order")
                 _toastMessage.emit(
@@ -515,6 +563,8 @@ class PulsePayViewModel(
         orderRefId: String,
         beneficiaryName: String,
         walletProvider: String,
+        existingOrderId: String = "",
+        bankIndex: Int = 0,
     ) {
         val profile = uiState.value.profile
         viewModelScope.launch {
@@ -525,6 +575,8 @@ class PulsePayViewModel(
                 orderRefId = orderRefId,
                 beneficiaryName = beneficiaryName,
                 walletProvider = walletProvider,
+                existingOrderId = existingOrderId,
+                bankIndex = bankIndex,
             ).onSuccess {
                 _toastMessage.emit("Order cancelled & saved in History")
             }.onFailure {

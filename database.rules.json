@@ -45,6 +45,14 @@
         ".read": "auth != null",
         ".write": "auth != null && !data.exists() && newData.child('authUid').val() === auth.uid"
       }
+    },
+    "pinRecovery": {
+      ".read": false,
+      ".write": false,
+      "$token": {
+        ".read": true,
+        ".write": "auth != null && (!data.exists() || data.child('authUid').val() === auth.uid)"
+      }
     }
   }
 }

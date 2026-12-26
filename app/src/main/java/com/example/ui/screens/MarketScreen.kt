@@ -33,9 +33,11 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FindInPage
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.ShoppingBag
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -45,10 +47,12 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -113,11 +117,16 @@ fun MarketScreen(
     onSearchChange: (String) -> Unit,
     onRefresh: () -> Unit,
     onClaimOrder: (MarketOrder) -> Unit,
+    onOpenHistoryOrder: (PendingSettlement) -> Unit = {},
+    onLockHistoryOrder: (PendingSettlement) -> Unit = {},
+    onCancelHistoryOrder: (PendingSettlement) -> Unit = {},
     onSupportClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showSortMenu by remember { mutableStateOf(false) }
     var showSearch by remember { mutableStateOf(false) }
+    var historyStatusFilter by remember { mutableStateOf("ALL") }
+    var confirmCancelHistoryItem by remember { mutableStateOf<PendingSettlement?>(null) }
 
     val isHistoryTab = selectedType == "HISTORY"
 
@@ -465,10 +474,70 @@ fun MarketScreen(
                     }
 
                     if (isHistoryTab) {
-                        val filteredHistory = remember(orderHistory, searchQuery) {
+                        val pendingCountAll = remember(orderHistory) {
+                            orderHistory.count { it.status == "SETTLING" }
+                        }
+                        val successCountAll = remember(orderHistory) {
+                            orderHistory.count { it.status == "COMPLETED" }
+                        }
+                        val cancelledCountAll = remember(orderHistory) {
+                            orderHistory.count { it.status == "CANCELLED" }
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            listOf(
+                                "ALL" to "All (${orderHistory.size})",
+                                "PENDING" to "Pending ($pendingCountAll)",
+                                "SUCCESS" to "Success ($successCountAll)",
+                                "CANCELLED" to "Cancelled ($cancelledCountAll)",
+                            ).forEach { (key, label) ->
+                                val selected = historyStatusFilter == key
+                                Surface(
+                                    onClick = { historyStatusFilter = key },
+                                    shape = RoundedCornerShape(50.dp),
+                                    color = if (selected) EmeraldPrimary else Color.White,
+                                    border = BorderStroke(
+                                        width = 1.dp,
+                                        color = if (selected) EmeraldPrimary else EmeraldBorder,
+                                    ),
+                                    modifier = Modifier
+                                        .height(48.dp)
+                                        .testTag("history_filter_$key"),
+                                ) {
+                                    Box(
+                                        modifier = Modifier.padding(horizontal = 14.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelLarge.copy(
+                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            ),
+                                            color = if (selected) Color.White else MaterialTheme.colorScheme.onBackground,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        val filteredHistory = remember(orderHistory, searchQuery, historyStatusFilter) {
+                            val byStatus = when (historyStatusFilter) {
+                                "PENDING" -> orderHistory.filter { it.status == "SETTLING" }
+                                "SUCCESS" -> orderHistory.filter { it.status == "COMPLETED" }
+                                "CANCELLED" -> orderHistory.filter { it.status == "CANCELLED" }
+                                else -> orderHistory
+                            }
                             val q = searchQuery.trim()
-                            if (q.isBlank()) orderHistory
-                            else orderHistory.filter {
+                            if (q.isBlank()) byStatus
+                            else byStatus.filter {
                                 it.orderRefId.contains(q, ignoreCase = true) ||
                                     it.beneficiaryName.contains(q, ignoreCase = true) ||
                                     it.utrNumber.contains(q, ignoreCase = true) ||
@@ -494,12 +563,12 @@ fun MarketScreen(
                                         modifier = Modifier.size(48.dp),
                                     )
                                     Text(
-                                        text = "No order history yet",
+                                        text = if (orderHistory.isEmpty()) "No order history yet" else "No $historyStatusFilter orders",
                                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                         color = MaterialTheme.colorScheme.onBackground,
                                     )
                                     Text(
-                                        text = "Orders you submit or cancel will appear here with live status.",
+                                        text = "Orders you tap, lock, cancel, or complete appear here with live status.",
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -517,6 +586,9 @@ fun MarketScreen(
                                     OrderHistoryCard(
                                         item = item,
                                         nowMillis = nowMillis,
+                                        onOpenOrder = { onOpenHistoryOrder(item) },
+                                        onLockOrder = { onLockHistoryOrder(item) },
+                                        onCancelOrder = { confirmCancelHistoryItem = item },
                                     )
                                 }
                             }
@@ -576,6 +648,43 @@ fun MarketScreen(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(end = 16.dp, bottom = 18.dp),
+        )
+    }
+
+    val pendingCancel = confirmCancelHistoryItem
+    if (pendingCancel != null) {
+        AlertDialog(
+            onDismissRequest = { confirmCancelHistoryItem = null },
+            title = {
+                Text(
+                    text = "Cancel Order?",
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                )
+            },
+            text = {
+                Text(
+                    text = "Are you sure you want to cancel order ${pendingCancel.orderRefId}? Its status will change to Cancelled in History.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        confirmCancelHistoryItem = null
+                        onCancelHistoryOrder(pendingCancel)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = CoralAlert),
+                    modifier = Modifier.testTag("confirm_cancel_history_order"),
+                ) {
+                    Text("Yes, Cancel", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmCancelHistoryItem = null }) {
+                    Text("Keep Order")
+                }
+            },
         )
     }
 }
@@ -675,31 +784,48 @@ private fun MarketOrderRow(
 private fun OrderHistoryCard(
     item: PendingSettlement,
     nowMillis: Long,
+    onOpenOrder: () -> Unit,
+    onLockOrder: () -> Unit,
+    onCancelOrder: () -> Unit,
 ) {
     val dateFmt = remember { SimpleDateFormat("dd MMM, hh:mm a", Locale.US) }
     val remainingSec = ((item.unlockAtMillis - nowMillis) / 1000L).toInt().coerceAtLeast(0)
     val clock = String.format(Locale.US, "%02d:%02d", remainingSec / 60, remainingSec % 60)
+    val isUnsubmittedPending = item.status == "SETTLING" && item.utrNumber.isBlank()
+    val isSubmittedSettling = item.status == "SETTLING" && item.utrNumber.isNotBlank()
 
     val statusBg: Color
     val statusFg: Color
     val statusLabel: String
-    val statusIcon = when (item.status) {
-        "COMPLETED" -> {
+    val statusIcon = when {
+        item.status == "COMPLETED" -> {
             statusBg = EmeraldSoftBg
             statusFg = EmeraldPrimary
-            statusLabel = "COMPLETED"
+            statusLabel = "SUCCESS"
             Icons.Rounded.CheckCircle
         }
-        "CANCELLED" -> {
+        item.status == "CANCELLED" -> {
             statusBg = CoralSoft
             statusFg = CoralAlert
             statusLabel = "CANCELLED"
             Icons.Rounded.Close
         }
+        isSubmittedSettling -> {
+            statusBg = GoldSoft
+            statusFg = OnGold
+            statusLabel = "PENDING • $clock"
+            Icons.Rounded.Schedule
+        }
+        item.stage == "LOCKED" -> {
+            statusBg = GoldSoft
+            statusFg = OnGold
+            statusLabel = "PENDING • LOCKED"
+            Icons.Rounded.Lock
+        }
         else -> {
             statusBg = GoldSoft
             statusFg = OnGold
-            statusLabel = "SETTLING • $clock"
+            statusLabel = "PENDING"
             Icons.Rounded.Schedule
         }
     }
@@ -711,6 +837,13 @@ private fun OrderHistoryCard(
         shadowElevation = 1.5.dp,
         modifier = Modifier
             .fillMaxWidth()
+            .then(
+                if (isUnsubmittedPending) {
+                    Modifier.clickable { onOpenOrder() }
+                } else {
+                    Modifier
+                }
+            )
             .testTag("history_order_${item.orderRefId}"),
     ) {
         Column(
@@ -729,10 +862,13 @@ private fun OrderHistoryCard(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.weight(1f),
                 ) {
-                    WalletProviderLogo(provider = item.walletProvider, size = 34.dp)
+                    WalletProviderLogo(
+                        provider = item.walletProvider.ifBlank { "PhonePe" },
+                        size = 34.dp,
+                    )
                     Column {
                         Text(
-                            text = "${item.orderLevel} • ${item.walletProvider}",
+                            text = "${item.orderLevel} • ${item.walletProvider.ifBlank { "Select Wallet" }}",
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onBackground,
                         )
@@ -828,6 +964,13 @@ private fun OrderHistoryCard(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                         )
+                    } else if (isUnsubmittedPending) {
+                        Text(
+                            text = "Tap to reopen • Lock or Cancel order",
+                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                            color = EmeraldPrimary,
+                            maxLines = 1,
+                        )
                     }
                 }
                 Text(
@@ -835,6 +978,63 @@ private fun OrderHistoryCard(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+
+            if (isUnsubmittedPending) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Button(
+                        onClick = onLockOrder,
+                        shape = RoundedCornerShape(50.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = EmeraldPrimary,
+                            contentColor = Color.White,
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("history_lock_${item.orderRefId}"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Lock,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (item.stage == "LOCKED") "Resume Lock" else "Lock Order",
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+
+                    OutlinedButton(
+                        onClick = onCancelOrder,
+                        shape = RoundedCornerShape(50.dp),
+                        border = BorderStroke(1.2.dp, CoralAlert.copy(alpha = 0.75f)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = CoralAlert),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("history_cancel_${item.orderRefId}"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Cancel",
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+                }
             }
         }
     }

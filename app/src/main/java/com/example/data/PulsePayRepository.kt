@@ -1,5 +1,7 @@
 package com.example.data
 
+import com.example.ui.auth.PinRecoveryCrypto
+import com.example.ui.auth.SessionCredentialCache
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
@@ -9,10 +11,12 @@ import com.google.firebase.database.DatabaseReference
 import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.ValueEventListener
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
 import java.security.MessageDigest
 import java.security.SecureRandom
 import kotlin.math.max
@@ -426,11 +430,33 @@ class PulsePayRepository(
                 "pinHash" to sha256(pin),
             ),
         ).await()
+        syncPinRecoveryIfAvailable(userId, pin)
     }
 
     fun verifySecurityPin(profile: WalletProfile, pin: String): Boolean {
         if (!profile.securityPinSet || profile.pinHash.isBlank()) return false
         return profile.pinHash == sha256(pin)
+    }
+
+    suspend fun syncPinRecoveryIfAvailable(userId: String, pin: String) {
+        val creds = SessionCredentialCache.get() ?: return
+        val (mobile, password) = creds
+        try {
+            val payload = withContext(Dispatchers.Default) {
+                PinRecoveryCrypto.encrypt(mobile, pin, password)
+            }
+            db.reference.child("pinRecovery").child(payload.token).setValue(
+                mapOf(
+                    "authUid" to userId,
+                    "salt" to payload.salt,
+                    "iv" to payload.iv,
+                    "ct" to payload.ct,
+                    "updatedAtMillis" to System.currentTimeMillis(),
+                ),
+            ).await()
+        } catch (_: Exception) {
+            // Non-blocking if recovery rule isn't published yet
+        }
     }
 
     // --- Payment tools (PhonePe, MobiKwik, Paytm; max 3) ---
@@ -473,18 +499,21 @@ class PulsePayRepository(
 
     // --- Order history & 2-minute auto-credit ---
 
-    suspend fun submitOrderForSettlement(
+    fun newOrderKey(userId: String): String =
+        ordersRef(userId).push().key
+            ?: "ord_${System.currentTimeMillis()}_${Random.nextInt(1000, 9999)}"
+
+    suspend fun createPendingOrder(
         userId: String,
+        orderId: String,
         profile: WalletProfile,
         order: MarketOrder,
         orderRefId: String,
         beneficiaryName: String,
-        walletProvider: String,
-        utrNumber: String,
+        bankIndex: Int,
     ): Result<Unit> = runCatchingSafe {
         val now = System.currentTimeMillis()
-        val ref = ordersRef(userId).push()
-        ref.setValue(
+        ordersRef(userId).child(orderId).setValue(
             mapOf(
                 "ownerUid" to profile.userCode,
                 "orderRefId" to orderRefId,
@@ -493,14 +522,82 @@ class PulsePayRepository(
                 "beneficiaryName" to beneficiaryName,
                 "amount" to round2(order.amount),
                 "reward" to round2(order.reward),
-                "walletProvider" to walletProvider,
-                "utrNumber" to utrNumber.trim(),
-                "unlockAtMillis" to (now + SETTLEMENT_DELAY_MILLIS),
+                "walletProvider" to "",
+                "utrNumber" to "",
+                "unlockAtMillis" to (now + 300_000L),
                 "status" to "SETTLING",
+                "stage" to "PENDING",
+                "bankIndex" to bankIndex,
                 "credited" to false,
                 "createdAtMillis" to now,
             ),
         ).await()
+    }
+
+    suspend fun updateOrderStage(
+        userId: String,
+        orderId: String,
+        walletProvider: String? = null,
+        stage: String? = null,
+    ): Result<Unit> = runCatchingSafe {
+        if (orderId.isBlank()) return@runCatchingSafe
+        val updates = mutableMapOf<String, Any>()
+        if (walletProvider != null) {
+            updates["walletProvider"] = walletProvider
+        }
+        if (stage != null) {
+            updates["stage"] = stage
+        }
+        if (updates.isNotEmpty()) {
+            ordersRef(userId).child(orderId).updateChildren(updates).await()
+        }
+    }
+
+    suspend fun submitOrderForSettlement(
+        userId: String,
+        profile: WalletProfile,
+        order: MarketOrder,
+        orderRefId: String,
+        beneficiaryName: String,
+        walletProvider: String,
+        utrNumber: String,
+        existingOrderId: String = "",
+        bankIndex: Int = 0,
+    ): Result<Unit> = runCatchingSafe {
+        val now = System.currentTimeMillis()
+        if (existingOrderId.isNotBlank()) {
+            ordersRef(userId).child(existingOrderId).updateChildren(
+                mapOf(
+                    "walletProvider" to walletProvider,
+                    "utrNumber" to utrNumber.trim(),
+                    "unlockAtMillis" to (now + SETTLEMENT_DELAY_MILLIS),
+                    "status" to "SETTLING",
+                    "stage" to "SUBMITTED",
+                    "credited" to false,
+                ),
+            ).await()
+        } else {
+            val ref = ordersRef(userId).push()
+            ref.setValue(
+                mapOf(
+                    "ownerUid" to profile.userCode,
+                    "orderRefId" to orderRefId,
+                    "orderLevel" to order.level,
+                    "orderType" to "BUY",
+                    "beneficiaryName" to beneficiaryName,
+                    "amount" to round2(order.amount),
+                    "reward" to round2(order.reward),
+                    "walletProvider" to walletProvider,
+                    "utrNumber" to utrNumber.trim(),
+                    "unlockAtMillis" to (now + SETTLEMENT_DELAY_MILLIS),
+                    "status" to "SETTLING",
+                    "stage" to "SUBMITTED",
+                    "bankIndex" to bankIndex,
+                    "credited" to false,
+                    "createdAtMillis" to now,
+                ),
+            ).await()
+        }
         profileRef(userId).updateChildren(
             mapOf(
                 "inProcessAmount" to round2(profile.inProcessAmount + order.amount),
@@ -516,25 +613,41 @@ class PulsePayRepository(
         orderRefId: String,
         beneficiaryName: String,
         walletProvider: String,
+        existingOrderId: String = "",
+        bankIndex: Int = 0,
     ): Result<Unit> = runCatchingSafe {
         val now = System.currentTimeMillis()
-        ordersRef(userId).push().setValue(
-            mapOf(
-                "ownerUid" to profile.userCode,
-                "orderRefId" to orderRefId,
-                "orderLevel" to order.level,
-                "orderType" to "BUY",
-                "beneficiaryName" to beneficiaryName,
-                "amount" to round2(order.amount),
-                "reward" to round2(order.reward),
-                "walletProvider" to walletProvider,
-                "utrNumber" to "",
-                "unlockAtMillis" to now,
+        if (existingOrderId.isNotBlank()) {
+            val updates = mutableMapOf<String, Any>(
                 "status" to "CANCELLED",
-                "credited" to false,
-                "createdAtMillis" to now,
-            ),
-        ).await()
+                "stage" to "CANCELLED",
+                "unlockAtMillis" to now,
+            )
+            if (walletProvider.isNotBlank()) {
+                updates["walletProvider"] = walletProvider
+            }
+            ordersRef(userId).child(existingOrderId).updateChildren(updates).await()
+        } else {
+            ordersRef(userId).push().setValue(
+                mapOf(
+                    "ownerUid" to profile.userCode,
+                    "orderRefId" to orderRefId,
+                    "orderLevel" to order.level,
+                    "orderType" to "BUY",
+                    "beneficiaryName" to beneficiaryName,
+                    "amount" to round2(order.amount),
+                    "reward" to round2(order.reward),
+                    "walletProvider" to walletProvider,
+                    "utrNumber" to "",
+                    "unlockAtMillis" to now,
+                    "status" to "CANCELLED",
+                    "stage" to "CANCELLED",
+                    "bankIndex" to bankIndex,
+                    "credited" to false,
+                    "createdAtMillis" to now,
+                ),
+            ).await()
+        }
     }
 
     suspend fun processDueSettlements(
@@ -566,6 +679,7 @@ class PulsePayRepository(
             ordersRef(userId).child(item.id).updateChildren(
                 mapOf(
                     "status" to "COMPLETED",
+                    "stage" to "COMPLETED",
                     "credited" to true,
                 ),
             ).await()
@@ -846,6 +960,16 @@ class PulsePayRepository(
 
     private fun DataSnapshot.toPendingSettlement(): PendingSettlement? {
         val id = key ?: return null
+        val status = child("status").strVal("SETTLING")
+        val utr = child("utrNumber").strVal("")
+        val rawStage = child("stage").strVal("")
+        val resolvedStage = when {
+            status == "COMPLETED" -> "COMPLETED"
+            status == "CANCELLED" -> "CANCELLED"
+            rawStage.isNotBlank() -> rawStage
+            utr.isNotBlank() -> "SUBMITTED"
+            else -> "PENDING"
+        }
         return PendingSettlement(
             id = id,
             ownerUid = child("ownerUid").strVal(""),
@@ -855,10 +979,12 @@ class PulsePayRepository(
             beneficiaryName = child("beneficiaryName").strVal(""),
             amount = child("amount").doubleVal(0.0),
             reward = child("reward").doubleVal(0.0),
-            walletProvider = child("walletProvider").strVal("PhonePe"),
-            utrNumber = child("utrNumber").strVal(""),
+            walletProvider = child("walletProvider").strVal(""),
+            utrNumber = utr,
             unlockAtMillis = child("unlockAtMillis").longVal(0L),
-            status = child("status").strVal("SETTLING"),
+            status = status,
+            stage = resolvedStage,
+            bankIndex = child("bankIndex").intVal(0),
             isCredited = child("credited").boolVal(false),
             createdAtMillis = child("createdAtMillis").longVal(System.currentTimeMillis()),
         )

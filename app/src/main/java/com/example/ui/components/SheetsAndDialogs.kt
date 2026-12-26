@@ -1,10 +1,12 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,6 +21,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.HeadsetMic
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -38,6 +43,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -65,8 +71,10 @@ import com.example.data.WalletTransaction
 import com.example.ui.theme.AzureBlue
 import com.example.ui.theme.CoralAlert
 import com.example.ui.theme.CoralSoft
+import com.example.ui.theme.EmeraldBorder
 import com.example.ui.theme.EmeraldPrimary
 import com.example.ui.theme.EmeraldSoftBg
+import com.example.ui.theme.EmeraldTintCard
 import com.example.ui.theme.GoldAction
 import com.example.ui.theme.GoldSoft
 import com.example.ui.theme.OnGold
@@ -704,14 +712,103 @@ fun PinSetupDialog(
 @Composable
 fun SupportTutorialDialog(
     isTutorial: Boolean,
+    onOpenSupportLink: () -> Unit = {},
+    onCopySupportHandle: () -> Unit = {},
     onDismiss: () -> Unit,
 ) {
+    val supportHandle = stringResource(R.string.support_telegram_handle)
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Rounded.Info, contentDescription = null, tint = AzureBlue) },
-        title = { Text(if (isTutorial) "Quick Tutorial" else "Support & Disclaimer", fontWeight = FontWeight.Bold) },
+        icon = {
+            Icon(
+                imageVector = if (isTutorial) Icons.Rounded.Info else Icons.Outlined.HeadsetMic,
+                contentDescription = null,
+                tint = if (isTutorial) AzureBlue else EmeraldPrimary,
+            )
+        },
+        title = {
+            Text(
+                text = if (isTutorial) "Quick Tutorial" else "Customer Support",
+                fontWeight = FontWeight.Bold,
+            )
+        },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (!isTutorial) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = EmeraldTintCard,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, EmeraldBorder),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = "Official Telegram Support",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = supportHandle,
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                ),
+                                color = EmeraldPrimary,
+                                modifier = Modifier.testTag("support_telegram_handle"),
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Button(
+                                    onClick = onOpenSupportLink,
+                                    colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary),
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                        .testTag("open_support_telegram_button"),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "Open",
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                }
+                                OutlinedButton(
+                                    onClick = onCopySupportHandle,
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, EmeraldPrimary),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = EmeraldPrimary),
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                        .testTag("copy_support_handle_button"),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.ContentCopy,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "Copy ID",
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
                 Text(
                     text = stringResource(R.string.app_disclaimer),
                     style = MaterialTheme.typography.bodyMedium,
@@ -720,14 +817,24 @@ fun SupportTutorialDialog(
                 if (isTutorial) {
                     Text("• Home: View balance (₹51 bonus included), open Team referrals, Order History, Tasks & USDT converter.", style = MaterialTheme.typography.bodySmall)
                     Text("• Payment: Add up to 3 UPI wallets (PhonePe, MobiKwik, Paytm) protected by your Wallet PIN.", style = MaterialTheme.typography.bodySmall)
-                    Text("• Orders (Center button): Browse L1–L7 Buy RP orders, upload receipt + UTR, and track live status in History.", style = MaterialTheme.typography.bodySmall)
+                    Text("• Orders (Center button): Browse L1–L7 Buy RP orders, upload receipt + UTR, and track or manage Pending/Cancelled/Success orders in History.", style = MaterialTheme.typography.bodySmall)
                     Text("• Statistics: Track today's totals, exchange rate, and toggle Selling Mode.", style = MaterialTheme.typography.bodySmall)
+                    Text("• Support: Reach $supportHandle on Telegram for help.", style = MaterialTheme.typography.bodySmall, color = EmeraldPrimary)
                 } else {
-                    Text("Need help with an order? Keep your Order ID and UTR ready inside the History tab.", style = MaterialTheme.typography.bodySmall, color = EmeraldPrimary)
+                    Text(
+                        text = "Need help with an order? Keep your Order ID and UTR ready from History and message $supportHandle on Telegram.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = EmeraldPrimary,
+                    )
                 }
             }
         },
-        confirmButton = { Button(onClick = onDismiss, colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary)) { Text("Got it") } },
+        confirmButton = {
+            Button(
+                onClick = onDismiss,
+                colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary),
+            ) { Text("Got it") }
+        },
     )
 }
 

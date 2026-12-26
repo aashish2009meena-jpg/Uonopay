@@ -54,4 +54,6 @@
     <string name="cd_support">Support and safety info</string>
     <string name="cd_add_tool">Add UPI payment tool</string>
     <string name="cd_search_orders">Search orders</string>
+    <string name="support_telegram_handle">\@YONOPAY_SUPPORT</string>
+    <string name="support_telegram_url">https://t.me/YONOPAY_SUPPORT</string>
 </resources>

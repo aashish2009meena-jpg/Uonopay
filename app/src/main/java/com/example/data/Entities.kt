@@ -90,10 +90,12 @@ data class PendingSettlement(
     val beneficiaryName: String = "",
     val amount: Double = 0.0,
     val reward: Double = 0.0,
-    val walletProvider: String = "PhonePe",
+    val walletProvider: String = "",
     val utrNumber: String = "",
     val unlockAtMillis: Long = 0L,
-    val status: String = "SETTLING", // "SETTLING", "COMPLETED", "CANCELLED"
+    val status: String = "SETTLING", // "SETTLING" (pending/submitted in RTDB), "COMPLETED", "CANCELLED"
+    val stage: String = "PENDING",   // "PENDING", "LOCKED", "SUBMITTED", "COMPLETED", "CANCELLED"
+    val bankIndex: Int = 0,
     val isCredited: Boolean = false,
     val createdAtMillis: Long = System.currentTimeMillis(),
 )

@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.google.firebase.FirebaseApp
@@ -38,6 +39,13 @@ class MainActivityLaunchTest {
         composeRule.onNodeWithText("UONO PAY").assertIsDisplayed()
         composeRule.onNodeWithTag("auth_mobile_input").assertIsDisplayed()
         composeRule.onNodeWithTag("auth_password_input").assertIsDisplayed()
+        composeRule.onNodeWithTag("auth_forgot_password_button").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("auth_submit_button").performScrollTo().assertIsDisplayed()
+
+        composeRule.onNodeWithTag("auth_forgot_password_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("forgot_pin_input").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("forgot_new_password_input").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("forgot_submit_button").performScrollTo().assertIsDisplayed()
     }
 }
