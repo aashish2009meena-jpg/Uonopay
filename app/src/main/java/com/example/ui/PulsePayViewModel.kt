@@ -634,10 +634,66 @@ class PulsePayViewModel(
     }
 
     fun setSecurityPin(pin: String) {
+        val profile = uiState.value.profile
+        if (profile.securityPinSet) {
+            viewModelScope.launch {
+                _toastMessage.emit("Enter your current Wallet PIN or use Forgot PIN to change it.")
+            }
+            return
+        }
         viewModelScope.launch {
             repository.setSecurityPin(currentUserId, pin)
-                .onSuccess { _toastMessage.emit("Wallet PIN saved") }
-                .onFailure { _toastMessage.emit(it.message ?: "PIN update failed") }
+                .onSuccess { _toastMessage.emit("Wallet PIN set successfully") }
+                .onFailure { _toastMessage.emit(it.message ?: "PIN setup failed") }
+        }
+    }
+
+    fun changeSecurityPinWithOldPin(
+        oldPin: String,
+        newPin: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit,
+    ) {
+        val profile = uiState.value.profile
+        if (!profile.securityPinSet) {
+            viewModelScope.launch {
+                repository.setSecurityPin(currentUserId, newPin)
+                    .onSuccess {
+                        _toastMessage.emit("Wallet PIN set successfully")
+                        onSuccess()
+                    }
+                    .onFailure { onError(it.message ?: "PIN setup failed") }
+            }
+            return
+        }
+        viewModelScope.launch {
+            repository.changeSecurityPinWithOldPin(currentUserId, profile, oldPin, newPin)
+                .onSuccess {
+                    _toastMessage.emit("Wallet PIN updated successfully")
+                    onSuccess()
+                }
+                .onFailure { onError(it.message ?: "Incorrect current Wallet PIN.") }
+        }
+    }
+
+    fun resetSecurityPinWithPassword(
+        accountPassword: String,
+        newPin: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit,
+    ) {
+        viewModelScope.launch {
+            val verifyRes = com.example.ui.auth.MobileAuthHelper.verifyCurrentAccountPassword(accountPassword)
+            verifyRes.onFailure {
+                onError(it.message ?: "Incorrect account password.")
+                return@launch
+            }
+            repository.setSecurityPin(currentUserId, newPin)
+                .onSuccess {
+                    _toastMessage.emit("Wallet PIN reset successfully")
+                    onSuccess()
+                }
+                .onFailure { onError(it.message ?: "Could not reset Wallet PIN.") }
         }
     }
 

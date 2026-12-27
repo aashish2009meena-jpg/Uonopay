@@ -433,6 +433,25 @@ class PulsePayRepository(
         syncPinRecoveryIfAvailable(userId, pin)
     }
 
+    suspend fun changeSecurityPinWithOldPin(
+        userId: String,
+        profile: WalletProfile,
+        oldPin: String,
+        newPin: String,
+    ): Result<Unit> = runCatchingSafe {
+        if (profile.securityPinSet && !verifySecurityPin(profile, oldPin)) {
+            throw IllegalArgumentException("Incorrect current Wallet PIN.")
+        }
+        require(newPin.length == 4 && newPin.all(Char::isDigit)) { "New PIN must be 4 digits." }
+        profileRef(userId).updateChildren(
+            mapOf(
+                "securityPinSet" to true,
+                "pinHash" to sha256(newPin),
+            ),
+        ).await()
+        syncPinRecoveryIfAvailable(userId, newPin)
+    }
+
     fun verifySecurityPin(profile: WalletProfile, pin: String): Boolean {
         if (!profile.securityPinSet || profile.pinHash.isBlank()) return false
         return profile.pinHash == sha256(pin)
@@ -801,21 +820,31 @@ class PulsePayRepository(
         ).await()
     }
 
-    // --- Dynamic BUY-only order generator (5.2% reward, L1 packed with ₹500 & ₹485) ---
+    // --- Dynamic BUY-only order generator (5.2% reward on every order) ---
 
     fun generateShuffledMarketOrders(): List<MarketOrder> {
         val tiers = listOf(
-            "L1" to listOf(500.0, 500.0, 485.0, 500.0, 485.0, 485.0, 450.0, 300.0, 500.0, 485.0, 400.0, 350.0, 250.0),
-            "L2" to listOf(500.0, 600.0, 750.0, 800.0, 950.0, 1000.0, 700.0, 850.0),
-            "L3" to listOf(1000.0, 1200.0, 1450.0, 1500.0, 1800.0, 2000.0),
-            "L4" to listOf(2000.0, 2250.0, 2500.0, 2800.0, 3000.0),
-            "L5" to listOf(3000.0, 3500.0, 4000.0, 4500.0, 5000.0),
-            "L6" to listOf(5000.0, 5800.0, 6500.0, 7200.0, 8000.0),
-            "L7" to listOf(8000.0, 9000.0, 10000.0, 11000.0, 12000.0),
+            "L1" to listOf(
+                250.0, 275.0, 281.0, 300.0, 350.0, 394.0, 400.0,
+                450.0, 455.0, 470.0, 473.0, 475.0, 485.0, 485.0,
+                500.0, 500.0,
+            ),
+            "L2" to listOf(
+                500.0, 600.0, 700.0, 750.0, 755.0, 800.0,
+                845.0, 850.0, 950.0, 985.0, 987.0, 994.0, 1000.0,
+            ),
+            "L3" to listOf(
+                1000.0, 1080.0, 1150.0, 1200.0, 1350.0,
+                1450.0, 1500.0, 1650.0, 1800.0, 2000.0,
+            ),
+            "L4" to listOf(2000.0, 2250.0, 2400.0, 2500.0, 2750.0, 2800.0, 3000.0),
+            "L5" to listOf(3000.0, 3250.0, 3500.0, 3850.0, 4000.0, 4500.0, 5000.0),
+            "L6" to listOf(5000.0, 5500.0, 5800.0, 6500.0, 7200.0, 7600.0, 8000.0),
+            "L7" to listOf(8000.0, 8800.0, 9000.0, 10000.0, 10800.0, 11000.0, 12000.0),
         )
         var nextId = 1L
         val orders = mutableListOf<MarketOrder>()
-        val topFocus = listOf(500.0, 450.0, 300.0, 485.0).random()
+        val topFocus = listOf(485.0, 500.0, 475.0, 470.0, 455.0).random()
 
         for ((level, amounts) in tiers) {
             val shuffled = amounts.shuffled(Random(System.nanoTime())).toMutableList()

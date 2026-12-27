@@ -670,42 +670,202 @@ private fun MessageEntry(title: String, body: String) {
 fun PinSetupDialog(
     isAlreadySet: Boolean,
     onSave: (String) -> Unit,
+    onChangeWithOldPin: (oldPin: String, newPin: String, onSuccess: () -> Unit, onError: (String) -> Unit) -> Unit = { _, newPin, onSuccess, _ ->
+        onSave(newPin)
+        onSuccess()
+    },
+    onResetWithPassword: (accountPassword: String, newPin: String, onSuccess: () -> Unit, onError: (String) -> Unit) -> Unit = { _, _, _, onError ->
+        onError("Account password verification is unavailable.")
+    },
     onDismiss: () -> Unit,
 ) {
-    var pin by remember { mutableStateOf("") }
+    var forgotMode by remember { mutableStateOf(false) }
+    var oldPin by remember { mutableStateOf("") }
+    var accountPassword by remember { mutableStateOf("") }
+    var newPin by remember { mutableStateOf("") }
+    var confirmPin by remember { mutableStateOf("") }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+    var isSubmitting by remember { mutableStateOf(false) }
+
+    val canSubmit = !isSubmitting && when {
+        !isAlreadySet -> newPin.length == 4 && confirmPin.length == 4
+        forgotMode -> accountPassword.length >= 6 && newPin.length == 4 && confirmPin.length == 4
+        else -> oldPin.length == 4 && newPin.length == 4 && confirmPin.length == 4
+    }
+
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!isSubmitting) onDismiss() },
         icon = { Icon(Icons.Rounded.Shield, contentDescription = null, tint = EmeraldPrimary) },
-        title = { Text(if (isAlreadySet) "Update Wallet PIN" else "Set Wallet PIN", fontWeight = FontWeight.Bold) },
+        title = {
+            Text(
+                text = when {
+                    !isAlreadySet -> "Set Wallet PIN"
+                    forgotMode -> "Reset Wallet PIN"
+                    else -> "Change Wallet PIN"
+                },
+                fontWeight = FontWeight.Bold,
+            )
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    "Set a 4-digit PIN required whenever you add a wallet (saved securely to your account).",
+                    text = when {
+                        !isAlreadySet -> "Set a 4-digit PIN required whenever you add a wallet. Once set, changing it requires your old PIN or account password."
+                        forgotMode -> "Enter your account login password to reset your Wallet PIN."
+                        else -> "Enter your current Wallet PIN to set a new one."
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+
+                if (isAlreadySet && !forgotMode) {
+                    OutlinedTextField(
+                        value = oldPin,
+                        onValueChange = {
+                            if (it.length <= 4) oldPin = it.filter(Char::isDigit)
+                            errorMsg = null
+                        },
+                        label = { Text("Current (Old) 4-digit PIN") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("old_pin_input"),
+                    )
+                }
+
+                if (isAlreadySet && forgotMode) {
+                    OutlinedTextField(
+                        value = accountPassword,
+                        onValueChange = {
+                            accountPassword = it
+                            errorMsg = null
+                        },
+                        label = { Text("Account Login Password") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("pin_reset_password_input"),
+                    )
+                }
+
                 OutlinedTextField(
-                    value = pin,
-                    onValueChange = { if (it.length <= 4) pin = it.filter(Char::isDigit) },
-                    label = { Text("4-digit PIN") },
+                    value = newPin,
+                    onValueChange = {
+                        if (it.length <= 4) newPin = it.filter(Char::isDigit)
+                        errorMsg = null
+                    },
+                    label = { Text(if (isAlreadySet) "New 4-digit PIN" else "4-digit PIN") },
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("pin_input"),
                 )
+
+                OutlinedTextField(
+                    value = confirmPin,
+                    onValueChange = {
+                        if (it.length <= 4) confirmPin = it.filter(Char::isDigit)
+                        errorMsg = null
+                    },
+                    label = { Text(if (isAlreadySet) "Confirm New PIN" else "Confirm 4-digit PIN") },
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().testTag("confirm_pin_input"),
+                )
+
+                if (!errorMsg.isNullOrBlank()) {
+                    Text(
+                        text = errorMsg.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                        color = CoralAlert,
+                    )
+                }
+
+                if (isAlreadySet) {
+                    TextButton(
+                        onClick = {
+                            forgotMode = !forgotMode
+                            errorMsg = null
+                            oldPin = ""
+                            accountPassword = ""
+                        },
+                        enabled = !isSubmitting,
+                        modifier = Modifier
+                            .align(Alignment.End)
+                            .testTag(if (forgotMode) "use_old_pin_button" else "forgot_wallet_pin_button"),
+                    ) {
+                        Text(
+                            text = if (forgotMode) "Use old PIN instead" else "Forgot PIN? Reset with password",
+                            color = EmeraldPrimary,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
             }
         },
         confirmButton = {
             Button(
                 onClick = {
-                    onSave(pin)
-                    onDismiss()
+                    if (newPin != confirmPin) {
+                        errorMsg = "New PIN and confirm PIN do not match."
+                        return@Button
+                    }
+                    errorMsg = null
+                    when {
+                        !isAlreadySet -> {
+                            onSave(newPin)
+                            onDismiss()
+                        }
+                        forgotMode -> {
+                            isSubmitting = true
+                            onResetWithPassword(
+                                accountPassword,
+                                newPin,
+                                {
+                                    isSubmitting = false
+                                    onDismiss()
+                                },
+                                { err ->
+                                    isSubmitting = false
+                                    errorMsg = err
+                                },
+                            )
+                        }
+                        else -> {
+                            isSubmitting = true
+                            onChangeWithOldPin(
+                                oldPin,
+                                newPin,
+                                {
+                                    isSubmitting = false
+                                    onDismiss()
+                                },
+                                { err ->
+                                    isSubmitting = false
+                                    errorMsg = err
+                                },
+                            )
+                        }
+                    }
                 },
-                enabled = pin.length == 4,
+                enabled = canSubmit,
                 colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary),
-            ) { Text("Save PIN") }
+                modifier = Modifier.testTag("save_pin_button"),
+            ) {
+                Text(
+                    when {
+                        isSubmitting -> "Verifying..."
+                        !isAlreadySet -> "Set PIN"
+                        forgotMode -> "Reset PIN"
+                        else -> "Update PIN"
+                    },
+                )
+            }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !isSubmitting) { Text("Cancel") }
+        },
     )
 }
 

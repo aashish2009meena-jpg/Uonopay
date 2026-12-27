@@ -842,6 +842,9 @@ private fun PulsePaySignedInApp(
                                             addWalletStep = AddWalletStep.MOBILE_NUMBER
                                         }
                                     },
+                                    onResetPinWithPassword = { password, newPin, onSuccess, onError ->
+                                        vm.resetSecurityPinWithPassword(password, newPin, onSuccess, onError)
+                                    },
                                     onClearError = vm::clearPinGateError,
                                 )
 
@@ -1167,6 +1170,12 @@ private fun PulsePaySignedInApp(
         ActiveModal.PIN -> PinSetupDialog(
             isAlreadySet = state.profile.securityPinSet,
             onSave = vm::setSecurityPin,
+            onChangeWithOldPin = { oldPin, newPin, onSuccess, onError ->
+                vm.changeSecurityPinWithOldPin(oldPin, newPin, onSuccess, onError)
+            },
+            onResetWithPassword = { password, newPin, onSuccess, onError ->
+                vm.resetSecurityPinWithPassword(password, newPin, onSuccess, onError)
+            },
             onDismiss = { activeModal = ActiveModal.NONE },
         )
         ActiveModal.SUPPORT -> SupportTutorialDialog(

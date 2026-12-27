@@ -2,6 +2,7 @@ package com.example.ui.auth
 
 import android.util.Base64
 import com.google.firebase.Firebase
+import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
@@ -269,6 +270,34 @@ object MobileAuthHelper {
                 else -> friendlyAuthError(e)
             }
             Result.failure(IllegalStateException(friendly))
+        }
+    }
+
+    suspend fun verifyCurrentAccountPassword(
+        password: String,
+        auth: FirebaseAuth = Firebase.auth,
+    ): Result<Unit> {
+        if (password.isBlank()) {
+            return Result.failure(IllegalArgumentException("Enter your account login password."))
+        }
+        val user = auth.currentUser
+            ?: return Result.failure(IllegalStateException("Please login again to verify your password."))
+        val email = user.email
+            ?: return Result.failure(IllegalStateException("Account email not found for password verification."))
+        return try {
+            val credential = EmailAuthProvider.getCredential(email, password)
+            user.reauthenticate(credential).await()
+            val mobile = email.substringBefore("@").filter(Char::isDigit).takeLast(10)
+            if (mobile.length == 10) {
+                SessionCredentialCache.set(mobile, password)
+            }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: FirebaseAuthInvalidCredentialsException) {
+            Result.failure(IllegalStateException("Incorrect account password. Please try again."))
+        } catch (e: Exception) {
+            Result.failure(IllegalStateException(friendlyAuthError(e)))
         }
     }
 

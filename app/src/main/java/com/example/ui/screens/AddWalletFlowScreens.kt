@@ -196,11 +196,17 @@ fun WalletPinGateScreen(
     onBack: () -> Unit,
     onSetPin: (String) -> Unit,
     onVerifyPin: (String) -> Unit,
+    onResetPinWithPassword: (accountPassword: String, newPin: String, onSuccess: () -> Unit, onError: (String) -> Unit) -> Unit = { _, _, _, onError ->
+        onError("Account password verification is unavailable.")
+    },
     onClearError: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var pin by remember { mutableStateOf("") }
     var confirmPin by remember { mutableStateOf("") }
+    var forgotMode by remember { mutableStateOf(false) }
+    var accountPassword by remember { mutableStateOf("") }
+    var isResetting by remember { mutableStateOf(false) }
     var localError by remember { mutableStateOf<String?>(null) }
     val displayError = localError ?: errorMessage
 
@@ -210,8 +216,23 @@ fun WalletPinGateScreen(
             .background(softScreenMintBrush()),
     ) {
         FlowTopBar(
-            title = if (isPinAlreadySet) "Enter Wallet PIN" else "Set Wallet PIN",
-            onBack = onBack,
+            title = when {
+                !isPinAlreadySet -> "Set Wallet PIN"
+                forgotMode -> "Reset Wallet PIN"
+                else -> "Enter Wallet PIN"
+            },
+            onBack = {
+                if (forgotMode) {
+                    forgotMode = false
+                    localError = null
+                    accountPassword = ""
+                    pin = ""
+                    confirmPin = ""
+                    onClearError()
+                } else {
+                    onBack()
+                }
+            },
         )
 
         Column(
@@ -263,15 +284,39 @@ fun WalletPinGateScreen(
                     }
 
                     Text(
-                        text = if (isPinAlreadySet) {
-                            "Enter your 4-digit Wallet PIN to continue adding a new wallet."
-                        } else {
-                            "Create a 4-digit Wallet PIN. You will need this PIN every time you add a new wallet."
+                        text = when {
+                            !isPinAlreadySet -> "Create a 4-digit Wallet PIN. You will need this PIN every time you add a new wallet."
+                            forgotMode -> "Enter your account login password to reset your Wallet PIN."
+                            else -> "Enter your 4-digit Wallet PIN to continue adding a new wallet."
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
                     )
+
+                    if (isPinAlreadySet && forgotMode) {
+                        OutlinedTextField(
+                            value = accountPassword,
+                            onValueChange = {
+                                accountPassword = it
+                                localError = null
+                                onClearError()
+                            },
+                            label = { Text("Account Login Password") },
+                            leadingIcon = { Icon(Icons.Outlined.Lock, contentDescription = null, tint = EmeraldPrimary) },
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = EmeraldPrimary,
+                                unfocusedBorderColor = Color(0xFFD5E1DC),
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("wallet_gate_reset_password_input"),
+                        )
+                    }
 
                     OutlinedTextField(
                         value = pin,
@@ -280,7 +325,14 @@ fun WalletPinGateScreen(
                             localError = null
                             onClearError()
                         },
-                        label = { Text(if (isPinAlreadySet) "Wallet PIN" else "New 4-digit PIN") },
+                        label = {
+                            Text(
+                                when {
+                                    !isPinAlreadySet || forgotMode -> "New 4-digit PIN"
+                                    else -> "Wallet PIN"
+                                },
+                            )
+                        },
                         leadingIcon = { Icon(Icons.Outlined.Lock, contentDescription = null, tint = EmeraldPrimary) },
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
@@ -295,7 +347,7 @@ fun WalletPinGateScreen(
                             .testTag("wallet_gate_pin_input"),
                     )
 
-                    if (!isPinAlreadySet) {
+                    if (!isPinAlreadySet || forgotMode) {
                         OutlinedTextField(
                             value = confirmPin,
                             onValueChange = {
@@ -340,16 +392,44 @@ fun WalletPinGateScreen(
                                 localError = "Enter a 4-digit numeric PIN"
                                 return@Button
                             }
-                            if (isPinAlreadySet) {
-                                onVerifyPin(pin)
-                            } else {
-                                if (pin != confirmPin) {
-                                    localError = "PINs do not match"
-                                    return@Button
+                            when {
+                                !isPinAlreadySet -> {
+                                    if (pin != confirmPin) {
+                                        localError = "PINs do not match"
+                                        return@Button
+                                    }
+                                    onSetPin(pin)
                                 }
-                                onSetPin(pin)
+                                forgotMode -> {
+                                    if (accountPassword.length < 6) {
+                                        localError = "Enter your account login password"
+                                        return@Button
+                                    }
+                                    if (pin != confirmPin) {
+                                        localError = "PINs do not match"
+                                        return@Button
+                                    }
+                                    isResetting = true
+                                    onResetPinWithPassword(
+                                        accountPassword,
+                                        pin,
+                                        {
+                                            isResetting = false
+                                            forgotMode = false
+                                            accountPassword = ""
+                                            confirmPin = ""
+                                            onVerifyPin(pin)
+                                        },
+                                        { err ->
+                                            isResetting = false
+                                            localError = err
+                                        },
+                                    )
+                                }
+                                else -> onVerifyPin(pin)
                             }
                         },
+                        enabled = !isResetting,
                         shape = RoundedCornerShape(50.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = EmeraldPrimary,
@@ -361,9 +441,35 @@ fun WalletPinGateScreen(
                             .testTag("wallet_gate_pin_continue"),
                     ) {
                         Text(
-                            text = if (isPinAlreadySet) "Verify & Continue" else "Set PIN & Continue",
+                            text = when {
+                                isResetting -> "Verifying..."
+                                !isPinAlreadySet -> "Set PIN & Continue"
+                                forgotMode -> "Reset PIN & Continue"
+                                else -> "Verify & Continue"
+                            },
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                         )
+                    }
+
+                    if (isPinAlreadySet) {
+                        TextButton(
+                            onClick = {
+                                forgotMode = !forgotMode
+                                localError = null
+                                accountPassword = ""
+                                pin = ""
+                                confirmPin = ""
+                                onClearError()
+                            },
+                            enabled = !isResetting,
+                            modifier = Modifier.testTag("wallet_gate_forgot_pin_button"),
+                        ) {
+                            Text(
+                                text = if (forgotMode) "Back to enter PIN" else "Forgot Wallet PIN? Reset with password",
+                                color = EmeraldPrimary,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
                     }
                 }
             }

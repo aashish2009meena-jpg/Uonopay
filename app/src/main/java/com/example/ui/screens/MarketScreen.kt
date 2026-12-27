@@ -193,12 +193,12 @@ fun MarketScreen(
                     )
                 }
 
-                Column(modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
+                Column(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
                     // L1-L7 pills + search toggle
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 6.dp),
+                            .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Row(
@@ -447,7 +447,7 @@ fun MarketScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 18.dp, vertical = 10.dp),
+                            .padding(horizontal = 14.dp, vertical = 6.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -619,15 +619,15 @@ fun MarketScreen(
                     } else {
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 96.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 88.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             itemsIndexed(filteredOrders, key = { _, o -> o.id }) { _, order ->
                                 Surface(
-                                    shape = RoundedCornerShape(18.dp),
+                                    shape = RoundedCornerShape(12.dp),
                                     color = Color.White,
-                                    border = BorderStroke(1.dp, EmeraldBorder.copy(alpha = 0.7f)),
-                                    shadowElevation = 1.5.dp,
+                                    border = BorderStroke(1.dp, EmeraldBorder.copy(alpha = 0.65f)),
+                                    shadowElevation = 1.dp,
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
                                     MarketOrderRow(
@@ -701,81 +701,93 @@ private fun MarketOrderRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onAction() }
-            .padding(horizontal = 18.dp, vertical = 15.dp)
+            .padding(start = 12.dp, end = 8.dp, top = 4.dp, bottom = 4.dp)
             .testTag("market_order_${order.id}"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Text(
-                text = "Order amount: ${formatNumber(order.amount, 1)}",
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp,
-                ),
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            Text(
-                text = "Order quantity: ${order.quantity}",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = buildAnnotatedString {
-                    withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) {
-                        append("Reward: ")
-                    }
-                    withStyle(SpanStyle(color = MaterialTheme.colorScheme.onBackground, fontWeight = FontWeight.Bold)) {
-                        append(formatNumber(order.reward, 2))
-                    }
-                },
-                style = MaterialTheme.typography.bodyLarge,
-            )
-        }
-
-        Spacer(modifier = Modifier.width(12.dp))
-
-        Column(
-            horizontalAlignment = Alignment.End,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Button(
-                onClick = onAction,
-                shape = RoundedCornerShape(50.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = EmeraldPrimary,
-                    contentColor = Color.White,
-                ),
-                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 0.dp),
-                modifier = Modifier
-                    .height(48.dp)
-                    .testTag("claim_order_${order.id}"),
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    text = actionLabel,
-                    style = MaterialTheme.typography.labelLarge.copy(
+                    text = "₹${formatNumber(order.amount, if (order.amount % 1.0 == 0.0) 0 else 1)}",
+                    style = MaterialTheme.typography.titleMedium.copy(
                         fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp,
+                        fontSize = 15.5.sp,
                     ),
+                    color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
                     softWrap = false,
                 )
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = EmeraldSoftBg,
+                ) {
+                    Text(
+                        text = "Qty ${order.quantity}",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 10.5.sp,
+                        ),
+                        color = EmeraldDark,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+                }
             }
             Text(
                 text = buildAnnotatedString {
-                    withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) {
-                        append("Final: ")
-                    }
                     withStyle(SpanStyle(color = EmeraldPrimary, fontWeight = FontWeight.Bold)) {
-                        append("${formatNumber(finalTotal, 2)} RP")
+                        append("+₹${formatNumber(order.reward, 2)}")
+                    }
+                    withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) {
+                        append("  •  Final: ")
+                    }
+                    withStyle(SpanStyle(color = MaterialTheme.colorScheme.onBackground, fontWeight = FontWeight.SemiBold)) {
+                        append("₹${formatNumber(finalTotal, 2)}")
                     }
                 },
-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
                 maxLines = 1,
                 softWrap = false,
             )
+        }
+
+        Spacer(modifier = Modifier.width(8.dp))
+
+        Box(
+            modifier = Modifier
+                .height(48.dp)
+                .clickable { onAction() }
+                .testTag("claim_order_${order.id}"),
+            contentAlignment = Alignment.Center,
+        ) {
+            Surface(
+                shape = RoundedCornerShape(50.dp),
+                color = EmeraldPrimary,
+                contentColor = Color.White,
+                modifier = Modifier.height(32.dp),
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                ) {
+                    Text(
+                        text = actionLabel,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.5.sp,
+                        ),
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            }
         }
     }
 }
