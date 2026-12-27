@@ -22,8 +22,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.outlined.Info
@@ -84,22 +86,22 @@ data class BankAccountOption(
 ) {
     val maskedAccount: String
         get() {
-            if (accountNumber.length <= 4) return accountNumber
-            return "•".repeat(accountNumber.length - 4) + accountNumber.takeLast(4)
+            if (accountNumber.length <= 4) return "XXXX"
+            return accountNumber.dropLast(4) + "XXXX"
         }
 
     val maskedIfsc: String
         get() {
-            if (ifscCode.length <= 7) return "••••" + ifscCode.takeLast(3)
-            return ifscCode.take(4) + "•".repeat(ifscCode.length - 7) + ifscCode.takeLast(3)
+            if (ifscCode.length <= 4) return "XXXX"
+            return ifscCode.dropLast(4) + "XXXX"
         }
 }
 
 /**
  * Centralized beneficiary bank details.
  * Alternates between SBI and Punjab National Bank on every order.
- * Only masked account number & IFSC are shown on screen; full values are
- * copied for the UPI app when tapping Go to payment.
+ * Last 4 digits of account number & IFSC are masked as XXXX on screen; full real
+ * values are copied when tapping the Copy icon or Go to payment.
  */
 object PaymentBeneficiaryConfig {
     val BANK_ACCOUNTS = listOf(
@@ -154,7 +156,7 @@ object PaymentBeneficiaryConfig {
 }
 
 /**
- * Supported redirect wallets requested by the user (PhonePe, Paytm, MobiKwik).
+ * Supported redirect wallets (PhonePe, Paytm, MobiKwik, Navi, Google Pay, Paytm Business).
  */
 enum class PaymentWalletOption(
     val displayName: String,
@@ -171,6 +173,18 @@ enum class PaymentWalletOption(
     MOBIKWIK(
         displayName = "MobiKwik",
         packageName = "com.mobikwik_new",
+    ),
+    NAVI(
+        displayName = "Navi",
+        packageName = "com.naviapp",
+    ),
+    GOOGLE_PAY(
+        displayName = "Google Pay",
+        packageName = "com.google.android.apps.nbu.paisa.user",
+    ),
+    PAYTM_BUSINESS(
+        displayName = "Paytm Business",
+        packageName = "com.paytm.business",
     ),
 }
 
@@ -251,17 +265,22 @@ fun ChooseWalletScreen(
             }
         }
 
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = Color.White,
-            border = BorderStroke(1.dp, EmeraldBorder.copy(alpha = 0.75f)),
-            shadowElevation = 2.dp,
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 18.dp),
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState()),
         ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                PaymentWalletOption.entries.forEachIndexed { index, wallet ->
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = Color.White,
+                border = BorderStroke(1.dp, EmeraldBorder.copy(alpha = 0.75f)),
+                shadowElevation = 2.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    PaymentWalletOption.entries.forEachIndexed { index, wallet ->
                     val isAdded = addedProviders.any { it.equals(wallet.displayName, ignoreCase = true) }
                     val isSelected = selectedWallet == wallet
                     val rowBg by animateColorAsState(
@@ -325,6 +344,7 @@ fun ChooseWalletScreen(
                     }
                 }
             }
+        }
         }
     }
 }
@@ -397,14 +417,14 @@ fun PaymentTasksScreen(
                         )
                         BeneficiaryFieldRow(
                             label = "Account Number",
-                            value = bankAccount.accountNumber,
+                            value = bankAccount.maskedAccount,
                             copyValue = bankAccount.accountNumber,
                             copyTestTag = "copy_account_button",
                             onCopy = { onCopyField("Account Number", it) },
                         )
                         BeneficiaryFieldRow(
                             label = "IFSC Code",
-                            value = bankAccount.ifscCode,
+                            value = bankAccount.maskedIfsc,
                             copyValue = bankAccount.ifscCode,
                             copyTestTag = "copy_ifsc_button",
                             onCopy = { onCopyField("IFSC Code", it) },
@@ -511,7 +531,7 @@ fun PaymentTasksScreen(
                                     )
                                 }
                                 Text(
-                                    text = "① Tap [Go to payment] to open your UPI payment screen directly with full Account, IFSC & Name prefilled. You can also copy each detail above.",
+                                    text = "① Last 4 digits of Account & IFSC are shown as XXXX for safety. Tap the Copy icon next to them to copy the full real details, or tap [Go to payment].",
                                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, lineHeight = 18.sp),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -640,14 +660,14 @@ fun LockedOrderScreen(
                         )
                         BeneficiaryFieldRow(
                             label = "Account Number",
-                            value = bankAccount.accountNumber,
+                            value = bankAccount.maskedAccount,
                             copyValue = bankAccount.accountNumber,
                             copyTestTag = "locked_copy_account_button",
                             onCopy = { onCopyField("Account Number", it) },
                         )
                         BeneficiaryFieldRow(
                             label = "IFSC Code",
-                            value = bankAccount.ifscCode,
+                            value = bankAccount.maskedIfsc,
                             copyValue = bankAccount.ifscCode,
                             copyTestTag = "locked_copy_ifsc_button",
                             onCopy = { onCopyField("IFSC Code", it) },

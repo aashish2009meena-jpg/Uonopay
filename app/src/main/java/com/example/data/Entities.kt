@@ -40,7 +40,7 @@ data class TeamMember(
 
 data class PaymentTool(
     val id: String = "",
-    val provider: String = "PhonePe", // "PhonePe", "MobiKwik", "Paytm"
+    val provider: String = "PhonePe", // "PhonePe", "MobiKwik", "Paytm", "Navi", "Google Pay", "Paytm Business"
     val mobileNumber: String = "",
     val holderName: String = "",
     val upiHandle: String = "",

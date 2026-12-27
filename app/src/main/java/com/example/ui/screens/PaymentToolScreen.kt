@@ -167,7 +167,7 @@ fun PaymentToolScreen(
                                 color = MaterialTheme.colorScheme.onBackground,
                             )
                             Text(
-                                text = "Add at least 1 wallet (max 3) from Paytm, PhonePe, or MobiKwik before taking any orders.",
+                                text = "Add at least 1 wallet (max ${PulsePayRepository.MAX_WALLETS}) from PhonePe, MobiKwik, Paytm, Navi, Google Pay, or Paytm Business before taking any orders.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center,

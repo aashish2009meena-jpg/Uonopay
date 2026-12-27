@@ -24,8 +24,8 @@ import coil.compose.AsyncImage
 import com.example.R
 
 /**
- * Renders the authentic PhonePe, MobiKwik, and Paytm UPI logo drawables
- * extracted from the user's reference screenshot.
+ * Renders the PhonePe, MobiKwik, Paytm, Navi, Google Pay, and Paytm Business
+ * logo drawables.
  */
 @Composable
 fun WalletProviderLogo(
@@ -36,14 +36,18 @@ fun WalletProviderLogo(
     val key = provider.trim().lowercase()
     val corner = (size.value * 0.24f).dp
     val resId = when {
+        key.contains("paytm") && key.contains("business") -> R.drawable.img_logo_paytm_business
         key.contains("phonepe") -> R.drawable.img_logo_phonepe
         key.contains("mobikwik") -> R.drawable.img_logo_mobikwik
         key.contains("paytm") -> R.drawable.img_logo_paytm
+        key.contains("navi") -> R.drawable.img_logo_navi
+        key.contains("google") || key.contains("gpay") -> R.drawable.img_logo_gpay
         else -> null
     }
 
     if (resId != null) {
-        val isPaytm = key.contains("paytm")
+        val hasLightBg = key.contains("paytm") || key.contains("google") || key.contains("gpay")
+        val addInnerPadding = key.contains("paytm") && !key.contains("business")
         val previewPainter = if (LocalInspectionMode.current) painterResource(resId) else null
         Box(
             modifier = modifier
@@ -51,7 +55,7 @@ fun WalletProviderLogo(
                 .clip(RoundedCornerShape(corner))
                 .background(Color.White)
                 .then(
-                    if (isPaytm) Modifier.border(1.dp, Color(0xFFDCE4EC), RoundedCornerShape(corner))
+                    if (hasLightBg) Modifier.border(1.dp, Color(0xFFDCE4EC), RoundedCornerShape(corner))
                     else Modifier
                 ),
             contentAlignment = Alignment.Center,
@@ -64,7 +68,7 @@ fun WalletProviderLogo(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(if (isPaytm) Modifier.padding(2.dp) else Modifier),
+                    .then(if (addInnerPadding) Modifier.padding(2.dp) else Modifier),
             )
         }
     } else {

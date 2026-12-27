@@ -1143,7 +1143,7 @@ private fun PulsePaySignedInApp(
             onDismissRequest = { activeModal = ActiveModal.NONE },
             title = { Text("Add Wallet First", fontWeight = FontWeight.Bold) },
             text = {
-                Text("Please add at least 1 wallet (PhonePe, MobiKwik, or Paytm — max 3) before taking an order.")
+                Text("Please add at least 1 wallet (PhonePe, MobiKwik, Paytm, Navi, Google Pay, or Paytm Business — max ${PulsePayRepository.MAX_WALLETS}) before taking an order.")
             },
             confirmButton = {
                 Button(

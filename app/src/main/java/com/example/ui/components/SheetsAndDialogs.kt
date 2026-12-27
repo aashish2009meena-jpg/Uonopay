@@ -175,7 +175,7 @@ fun AddPaymentToolDialog(
     onDismiss: () -> Unit,
     onAdd: (provider: String, mobileNumber: String, holderName: String, upiHandle: String) -> Unit,
 ) {
-    val providers = listOf("Paytm", "PhonePe", "MobiKwik")
+    val providers = listOf("Paytm", "PhonePe", "MobiKwik", "Navi", "Google Pay", "Paytm Business")
     var selectedProvider by remember { mutableStateOf(providers.first()) }
     var mobileNumber by remember { mutableStateOf("") }
     var holderName by remember { mutableStateOf("") }
@@ -197,41 +197,43 @@ fun AddPaymentToolDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "1. Choose wallet (Paytm, PhonePe, or MobiKwik)",
+                    text = "1. Choose wallet",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    providers.forEach { p ->
-                        val isSelected = selectedProvider == p
-                        Surface(
-                            onClick = { selectedProvider = p },
-                            shape = RoundedCornerShape(14.dp),
-                            color = if (isSelected) EmeraldSoftBg else Color(0xFFF6F8F7),
-                            border = androidx.compose.foundation.BorderStroke(
-                                width = if (isSelected) 2.dp else 1.dp,
-                                color = if (isSelected) EmeraldPrimary else Color(0xFFDCE4E0),
-                            ),
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("wallet_provider_chip_$p"),
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                providers.chunked(3).forEach { rowProviders ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        rowProviders.forEach { p ->
+                            val isSelected = selectedProvider == p
+                            Surface(
+                                onClick = { selectedProvider = p },
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (isSelected) EmeraldSoftBg else Color(0xFFF6F8F7),
+                                border = androidx.compose.foundation.BorderStroke(
+                                    width = if (isSelected) 2.dp else 1.dp,
+                                    color = if (isSelected) EmeraldPrimary else Color(0xFFDCE4E0),
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("wallet_provider_chip_$p"),
                             ) {
-                                WalletProviderLogo(provider = p, size = 38.dp)
-                                Text(
-                                    text = p,
-                                    fontSize = 11.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) EmeraldPrimary else MaterialTheme.colorScheme.onBackground,
-                                    maxLines = 1,
-                                )
+                                Column(
+                                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    WalletProviderLogo(provider = p, size = 34.dp)
+                                    Text(
+                                        text = p,
+                                        fontSize = 10.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSelected) EmeraldPrimary else MaterialTheme.colorScheme.onBackground,
+                                        maxLines = 1,
+                                    )
+                                }
                             }
                         }
                     }
@@ -262,6 +264,9 @@ fun AddPaymentToolDialog(
                             when (selectedProvider) {
                                 "Paytm" -> "name@paytm"
                                 "PhonePe" -> "name@ybl"
+                                "Navi" -> "name@naviaxis"
+                                "Google Pay" -> "name@okaxis"
+                                "Paytm Business" -> "merchant@paytm"
                                 else -> "name@ikwik"
                             }
                         )
@@ -976,7 +981,7 @@ fun SupportTutorialDialog(
                 )
                 if (isTutorial) {
                     Text("• Home: View balance (₹51 bonus included), open Team referrals, Order History, Tasks & USDT converter.", style = MaterialTheme.typography.bodySmall)
-                    Text("• Payment: Add up to 3 UPI wallets (PhonePe, MobiKwik, Paytm) protected by your Wallet PIN.", style = MaterialTheme.typography.bodySmall)
+                    Text("• Payment: Add up to 6 UPI wallets (PhonePe, MobiKwik, Paytm, Navi, Google Pay, Paytm Business) protected by your Wallet PIN.", style = MaterialTheme.typography.bodySmall)
                     Text("• Orders (Center button): Browse L1–L7 Buy RP orders, upload receipt + UTR, and track or manage Pending/Cancelled/Success orders in History.", style = MaterialTheme.typography.bodySmall)
                     Text("• Statistics: Track today's totals, exchange rate, and toggle Selling Mode.", style = MaterialTheme.typography.bodySmall)
                     Text("• Support: Reach $supportHandle on Telegram for help.", style = MaterialTheme.typography.bodySmall, color = EmeraldPrimary)

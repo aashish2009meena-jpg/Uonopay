@@ -28,7 +28,7 @@ class PulsePayRepository(
     private val auth: FirebaseAuth = Firebase.auth,
 ) {
     companion object {
-        const val MAX_WALLETS = 3
+        const val MAX_WALLETS = 6
         const val WELCOME_BONUS_AMOUNT = 51.0
         const val COMMISSION_RATE_PERCENT = 5.20
         const val REFERRAL_LEVEL_A_PERCENT = 1.0
@@ -478,7 +478,7 @@ class PulsePayRepository(
         }
     }
 
-    // --- Payment tools (PhonePe, MobiKwik, Paytm; max 3) ---
+    // --- Payment tools (PhonePe, MobiKwik, Paytm, Navi, Google Pay, Paytm Business; max 6) ---
 
     suspend fun addPaymentTool(
         userId: String,
@@ -491,7 +491,9 @@ class PulsePayRepository(
         if (currentCount >= MAX_WALLETS) {
             throw IllegalStateException("Maximum $MAX_WALLETS wallets allowed.")
         }
-        require(provider in setOf("PhonePe", "MobiKwik", "Paytm")) { "Unsupported wallet provider." }
+        require(
+            provider in setOf("PhonePe", "MobiKwik", "Paytm", "Navi", "Google Pay", "Paytm Business"),
+        ) { "Unsupported wallet provider." }
         val ref = walletsRef(userId).push()
         ref.setValue(
             mapOf(
@@ -879,7 +881,7 @@ class PulsePayRepository(
         val starters = mapOf(
             "task_wallet" to mapOf(
                 "title" to "Add First Wallet",
-                "description" to "Link PhonePe, MobiKwik, or Paytm in Payment Tool.",
+                "description" to "Link PhonePe, MobiKwik, Paytm, Navi, Google Pay, or Paytm Business in Payment Tool.",
                 "progress" to 0,
                 "target" to 1,
                 "rewardAmount" to 15.0,

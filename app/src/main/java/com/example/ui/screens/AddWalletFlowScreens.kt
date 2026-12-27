@@ -66,8 +66,8 @@ import com.example.ui.theme.EmeraldSoftBg
 import com.example.ui.theme.NeutralBg
 
 /**
- * Step 1: Full-screen "Choose a wallet" matching the attached screenshot,
- * strictly offering the 3 requested wallets (PhonePe, MobiKwik, Paytm) with real logos.
+ * Step 1: Full-screen "Choose a wallet" offering PhonePe, MobiKwik, Paytm,
+ * Navi, Google Pay, and Paytm Business with brand logos.
  */
 @Composable
 fun ChooseAddWalletProviderScreen(
@@ -82,6 +82,9 @@ fun ChooseAddWalletProviderScreen(
             PaymentWalletOption.PHONEPE,
             PaymentWalletOption.MOBIKWIK,
             PaymentWalletOption.PAYTM,
+            PaymentWalletOption.NAVI,
+            PaymentWalletOption.GOOGLE_PAY,
+            PaymentWalletOption.PAYTM_BUSINESS,
         )
     }
 
@@ -111,16 +114,21 @@ fun ChooseAddWalletProviderScreen(
             },
         )
 
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = Color.White,
-            border = BorderStroke(1.dp, EmeraldBorder.copy(alpha = 0.8f)),
-            shadowElevation = 2.dp,
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 18.dp),
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState()),
         ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = Color.White,
+                border = BorderStroke(1.dp, EmeraldBorder.copy(alpha = 0.8f)),
+                shadowElevation = 2.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
                 orderedProviders.forEachIndexed { index, wallet ->
                     val isSelected = selectedProvider == wallet
                     val rowBg by animateColorAsState(
@@ -179,6 +187,7 @@ fun ChooseAddWalletProviderScreen(
                     }
                 }
             }
+        }
         }
     }
 }
@@ -597,6 +606,9 @@ fun WalletNameUpiScreen(
         PaymentWalletOption.PHONEPE -> "name@ybl"
         PaymentWalletOption.MOBIKWIK -> "name@ikwik"
         PaymentWalletOption.PAYTM -> "name@paytm"
+        PaymentWalletOption.NAVI -> "name@naviaxis"
+        PaymentWalletOption.GOOGLE_PAY -> "name@okaxis"
+        PaymentWalletOption.PAYTM_BUSINESS -> "merchant@paytm"
     }
 
     Column(

@@ -619,15 +619,15 @@ fun MarketScreen(
                     } else {
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 88.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 92.dp),
+                            verticalArrangement = Arrangement.spacedBy(9.dp),
                         ) {
                             itemsIndexed(filteredOrders, key = { _, o -> o.id }) { _, order ->
                                 Surface(
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = RoundedCornerShape(15.dp),
                                     color = Color.White,
-                                    border = BorderStroke(1.dp, EmeraldBorder.copy(alpha = 0.65f)),
-                                    shadowElevation = 1.dp,
+                                    border = BorderStroke(1.dp, EmeraldBorder.copy(alpha = 0.7f)),
+                                    shadowElevation = 1.2.dp,
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
                                     MarketOrderRow(
@@ -701,23 +701,23 @@ private fun MarketOrderRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onAction() }
-            .padding(start = 12.dp, end = 8.dp, top = 4.dp, bottom = 4.dp)
+            .padding(start = 14.dp, end = 12.dp, top = 11.dp, bottom = 11.dp)
             .testTag("market_order_${order.id}"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    text = "₹${formatNumber(order.amount, if (order.amount % 1.0 == 0.0) 0 else 1)}",
+                    text = "Order: ₹${formatNumber(order.amount, if (order.amount % 1.0 == 0.0) 0 else 1)}",
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontWeight = FontWeight.Bold,
-                        fontSize = 15.5.sp,
+                        fontSize = 16.5.sp,
                     ),
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
@@ -731,19 +731,19 @@ private fun MarketOrderRow(
                         text = "Qty ${order.quantity}",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 10.5.sp,
+                            fontSize = 11.sp,
                         ),
                         color = EmeraldDark,
                         maxLines = 1,
                         softWrap = false,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                     )
                 }
             }
             Text(
                 text = buildAnnotatedString {
                     withStyle(SpanStyle(color = EmeraldPrimary, fontWeight = FontWeight.Bold)) {
-                        append("+₹${formatNumber(order.reward, 2)}")
+                        append("Reward +₹${formatNumber(order.reward, 2)}")
                     }
                     withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) {
                         append("  •  Final: ")
@@ -752,13 +752,13 @@ private fun MarketOrderRow(
                         append("₹${formatNumber(finalTotal, 2)}")
                     }
                 },
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
                 maxLines = 1,
                 softWrap = false,
             )
         }
 
-        Spacer(modifier = Modifier.width(8.dp))
+        Spacer(modifier = Modifier.width(10.dp))
 
         Box(
             modifier = Modifier
@@ -771,17 +771,17 @@ private fun MarketOrderRow(
                 shape = RoundedCornerShape(50.dp),
                 color = EmeraldPrimary,
                 contentColor = Color.White,
-                modifier = Modifier.height(32.dp),
+                modifier = Modifier.height(38.dp),
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
-                    modifier = Modifier.padding(horizontal = 16.dp),
+                    modifier = Modifier.padding(horizontal = 18.dp),
                 ) {
                     Text(
                         text = actionLabel,
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontWeight = FontWeight.Bold,
-                            fontSize = 12.5.sp,
+                            fontSize = 13.5.sp,
                         ),
                         maxLines = 1,
                         softWrap = false,
