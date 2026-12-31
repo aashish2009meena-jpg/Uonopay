@@ -66,25 +66,42 @@ jobs:
           GOOGLE_SERVICES_JSON_B64: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}
         run: |
           mkdir -p app
-          if [ ! -f app/google-services.json ]; then
-            FOUND_GS=$(find "${GITHUB_WORKSPACE}" -maxdepth 4 -name "google-services.json" | head -n 1 || true)
-            if [ -n "$FOUND_GS" ]; then
-              echo "Found misplaced google-services.json at $FOUND_GS — copying to $(pwd)/app/google-services.json"
-              cp "$FOUND_GS" app/google-services.json
+          # Prefer any committed google-services*.json (even renamed like "google-services (3).json") that contains com.uonopay.app
+          if ! ([ -s app/google-services.json ] && grep -q '"com.uonopay.app"' app/google-services.json); then
+            MATCH_GS=""
+            find "${GITHUB_WORKSPACE}" -maxdepth 4 -type f -name "google-services*.json" | sort -r > /tmp/gs_candidates.txt
+            while IFS= read -r candidate; do
+              if [ -n "$candidate" ] && grep -q '"com.uonopay.app"' "$candidate"; then
+                MATCH_GS="$candidate"
+                break
+              fi
+            done < /tmp/gs_candidates.txt
+            rm -f /tmp/gs_candidates.txt
+            if [ -n "$MATCH_GS" ]; then
+              echo "Found valid Firebase config at $MATCH_GS — copying to $(pwd)/app/google-services.json"
+              cp "$MATCH_GS" app/google-services.json
             elif [ -n "${GOOGLE_SERVICES_JSON_B64:-}" ]; then
               echo "Decoding google-services.json from GOOGLE_SERVICES_JSON_B64 secret..."
               printf '%s' "$GOOGLE_SERVICES_JSON_B64" | tr -d '\r\n ' | base64 -d > app/google-services.json
+            elif [ ! -s app/google-services.json ]; then
+              FOUND_GS=$(find "${GITHUB_WORKSPACE}" -maxdepth 4 -type f -name "google-services*.json" | head -n 1 || true)
+              if [ -n "$FOUND_GS" ]; then
+                echo "Found google-services file at $FOUND_GS — copying to $(pwd)/app/google-services.json"
+                cp "$FOUND_GS" app/google-services.json
+              fi
             fi
           fi
           if [ ! -s app/google-services.json ]; then
             echo "ERROR: $(pwd)/app/google-services.json is missing and GOOGLE_SERVICES_JSON_B64 secret is not set!"
-            echo "Fix either: (1) Commit app/google-services.json to main, or (2) Add GitHub Secret GOOGLE_SERVICES_JSON_B64."
+            echo "Fix either: (1) Upload google-services.json into app/ folder, or (2) Update GitHub Secret GOOGLE_SERVICES_JSON_B64."
             ls -la app || true
             exit 1
           fi
           if ! grep -q '"com.uonopay.app"' app/google-services.json; then
-            echo "ERROR: app/google-services.json does NOT contain package_name com.uonopay.app!"
-            echo "Replace app/google-services.json (or GOOGLE_SERVICES_JSON_B64 secret) with the new Firebase config for com.uonopay.app."
+            echo "ERROR: No google-services*.json containing com.uonopay.app was found!"
+            echo "Files matching google-services*.json in repo:"
+            find "${GITHUB_WORKSPACE}" -maxdepth 4 -type f -name "google-services*.json" || true
+            echo "Fix: Upload the new Firebase google-services.json (with com.uonopay.app) to app/google-services.json OR update GOOGLE_SERVICES_JSON_B64 secret."
             exit 1
           fi
           if [ ! -f debug.keystore ]; then
