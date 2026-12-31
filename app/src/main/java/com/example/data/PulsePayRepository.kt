@@ -30,7 +30,7 @@ class PulsePayRepository(
     companion object {
         const val MAX_WALLETS = 6
         const val WELCOME_BONUS_AMOUNT = 51.0
-        const val COMMISSION_RATE_PERCENT = 5.20
+        const val COMMISSION_RATE_PERCENT = 10.0
         const val REFERRAL_LEVEL_A_PERCENT = 1.0
         const val REFERRAL_LEVEL_B_PERCENT = 0.5
         const val SETTLEMENT_DELAY_MILLIS = 120_000L // 2 minutes
@@ -62,7 +62,7 @@ class PulsePayRepository(
 
     private fun requireUserId(): String =
         auth.currentUser?.uid
-            ?: throw IllegalStateException("Please login with mobile number and password.")
+            ?: throw IllegalStateException("Please login with your Gmail or Google account.")
 
     // --- Real-time streams via ValueEventListener ---
 
@@ -822,7 +822,7 @@ class PulsePayRepository(
         ).await()
     }
 
-    // --- Dynamic BUY-only order generator (5.2% reward on every order) ---
+    // --- Dynamic BUY-only order generator (10% reward on every order) ---
 
     fun generateShuffledMarketOrders(): List<MarketOrder> {
         val tiers = listOf(
@@ -964,7 +964,7 @@ class PulsePayRepository(
             todayDeposit = child("todayDeposit").doubleVal(0.0),
             todayCommission = child("todayCommission").doubleVal(0.0),
             usdtRate = child("usdtRate").doubleVal(111.0),
-            commissionRatePercent = child("commissionRatePercent").doubleVal(COMMISSION_RATE_PERCENT),
+            commissionRatePercent = COMMISSION_RATE_PERCENT,
             inProcessAmount = child("inProcessAmount").doubleVal(0.0),
             inProcessOrders = child("inProcessOrders").intVal(0),
             integralPoints = child("integralPoints").intVal(0),

@@ -290,7 +290,7 @@ class PulsePayViewModel(
                 }
                 if (res == null) {
                     loadErrorState.value =
-                        "Firebase Realtime Database did not respond within 15s. Check your internet connection and verify Realtime Database is created in Firebase Console (yonopay-dc756)."
+                        "Connection timed out. Check your internet and try again."
                     return@launch
                 }
                 res.onSuccess { profile ->
@@ -315,11 +315,11 @@ class PulsePayViewModel(
         val msg = error.message.orEmpty()
         return when {
             msg.contains("Permission denied", ignoreCase = true) ->
-                "Firebase Realtime Database permission denied. Paste database.rules.json into Firebase Console → Realtime Database → Rules."
+                "Access denied. Please try again later."
             msg.contains("FirebaseDatabase", ignoreCase = true) || msg.contains("database", ignoreCase = true) ->
-                "Database connection failed: $msg"
+                "Connection error. Please retry."
             msg.isNotBlank() -> msg
-            else -> "Failed to load your UONO PAY account. Please retry."
+            else -> "Could not load your account. Please retry."
         }
     }
 

@@ -127,7 +127,7 @@ fun GeometricEmeraldCard(
                     center = Offset(size.width * 0.95f, size.height * 0.72f),
                 )
                 drawCircle(
-                    color = Color(0xFF068652).copy(alpha = 0.55f),
+                    color = Color(0xFFBF360C).copy(alpha = 0.40f),
                     radius = size.height * 0.42f,
                     center = Offset(size.width * 0.08f, size.height * 1.05f),
                 )
@@ -228,7 +228,7 @@ fun PulsePayBottomBar(
                         imageVector = Icons.Rounded.AccountBalanceWallet,
                         contentDescription = stringResource(R.string.nav_market),
                         tint = if (isMarket) Color.White else OnGold,
-                        modifier = Modifier.size(27.dp),
+                        modifier = Modifier.size(22.dp),
                     )
                 }
             }
@@ -290,7 +290,7 @@ private fun BottomNavItem(
                 imageVector = icon,
                 contentDescription = label,
                 tint = contentColor,
-                modifier = Modifier.size(23.dp),
+                modifier = Modifier.size(19.dp),
             )
         }
         Spacer(modifier = Modifier.height(2.dp))
@@ -329,7 +329,7 @@ fun SupportFloatingBadge(
                 imageVector = Icons.Rounded.SupportAgent,
                 contentDescription = stringResource(R.string.cd_support),
                 tint = Color.White,
-                modifier = Modifier.size(26.dp),
+                modifier = Modifier.size(21.dp),
             )
         }
     }

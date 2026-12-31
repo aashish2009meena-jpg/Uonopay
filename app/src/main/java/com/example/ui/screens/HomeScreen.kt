@@ -91,12 +91,12 @@ fun HomeScreen(
     onSupportClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val previewHero = if (LocalInspectionMode.current) painterResource(R.drawable.img_hero_promo) else null
+    val previewHero = if (LocalInspectionMode.current) painterResource(R.drawable.img_new_year_banner) else null
     val previewRewards = if (LocalInspectionMode.current) painterResource(R.drawable.img_rewards_banner) else null
     val previewAvatar = if (LocalInspectionMode.current) painterResource(R.drawable.img_avatar_user) else null
 
     val banners = listOf(
-        Triple("UONO PAY Orders", "5.2% commission across Level 1–7 orders", "Open Orders"),
+        Triple("New Year Event", "10% commission reward on Level 1–7 orders", "Open Orders"),
         Triple("Refer & Earn", "Earn 1% Level A & 0.5% Level B bonus", "View Team"),
     )
     val pagerState = rememberPagerState(pageCount = { banners.size })
@@ -126,7 +126,7 @@ fun HomeScreen(
                         modifier = Modifier
                             .size(52.dp)
                             .clip(CircleShape)
-                            .border(2.dp, Color(0xFFDCEBFF), CircleShape),
+                            .border(2.dp, EmeraldBorder, CircleShape),
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
@@ -172,7 +172,7 @@ fun HomeScreen(
                                         imageVector = Icons.Outlined.ContentCopy,
                                         contentDescription = stringResource(R.string.cd_copy_id),
                                         tint = EmeraldDark,
-                                        modifier = Modifier.size(14.dp),
+                                        modifier = Modifier.size(12.dp),
                                     )
                                 }
                             }
@@ -195,7 +195,7 @@ fun HomeScreen(
                                 imageVector = Icons.Outlined.Notifications,
                                 contentDescription = stringResource(R.string.cd_notifications),
                                 tint = EmeraldPrimary,
-                                modifier = Modifier.size(24.dp),
+                                modifier = Modifier.size(20.dp),
                             )
                             if (activeTaskCount > 0) {
                                 Box(
@@ -237,7 +237,7 @@ fun HomeScreen(
                                 .testTag("hero_banner_$page"),
                         ) {
                             AsyncImage(
-                                model = R.drawable.img_hero_promo,
+                                model = if (page == 0) R.drawable.img_new_year_banner else R.drawable.img_hero_promo,
                                 contentDescription = null,
                                 placeholder = previewHero,
                                 error = previewHero,
@@ -250,8 +250,8 @@ fun HomeScreen(
                                     .background(
                                         Brush.horizontalGradient(
                                             colors = listOf(
-                                                Color(0xD9120B2B),
-                                                Color(0x66120B2B),
+                                                Color(0xD9421800),
+                                                Color(0x736B2B00),
                                                 Color.Transparent,
                                             )
                                         )
@@ -266,15 +266,15 @@ fun HomeScreen(
                             ) {
                                 Surface(
                                     shape = RoundedCornerShape(50.dp),
-                                    color = Color.White.copy(alpha = 0.16f),
+                                    color = Color(0xFFFFC107).copy(alpha = 0.28f),
                                 ) {
                                     Text(
-                                        text = if (page == 0) "LIVE ORDERS • 5.2%" else "TEAM REWARDS",
+                                        text = if (page == 0) "NEW YEAR • 10%" else "TEAM REWARDS",
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontWeight = FontWeight.Bold,
                                             letterSpacing = 0.8.sp,
                                         ),
-                                        color = Color(0xFF8FF5C5),
+                                        color = Color(0xFFFFE082),
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
                                     )
                                 }
@@ -288,19 +288,19 @@ fun HomeScreen(
                                 Text(
                                     text = subtitle,
                                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                                    color = Color.White.copy(alpha = 0.85f),
+                                    color = Color.White.copy(alpha = 0.90f),
                                     maxLines = 2,
                                 )
                                 Surface(
                                     shape = RoundedCornerShape(50.dp),
-                                    color = EmeraldBright,
+                                    color = Color(0xFFFFC107),
                                 ) {
                                     Text(
                                         text = cta,
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontWeight = FontWeight.Bold,
                                         ),
-                                        color = Color(0xFF062617),
+                                        color = Color(0xFF472300),
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                                     )
                                 }
@@ -322,7 +322,7 @@ fun HomeScreen(
                                     .width(if (isSelected) 18.dp else 6.dp)
                                     .clip(CircleShape)
                                     .background(
-                                        if (isSelected) EmeraldPrimary else Color(0xFFCBD7D2)
+                                        if (isSelected) EmeraldPrimary else EmeraldBorder
                                     ),
                             )
                         }
@@ -426,8 +426,8 @@ fun HomeScreen(
                                 Icon(
                                     imageVector = Icons.Rounded.ArrowUpward,
                                     contentDescription = null,
-                                    tint = Color(0xFF8FF5C5),
-                                    modifier = Modifier.size(18.dp),
+                                    tint = Color(0xFFFFF59D),
+                                    modifier = Modifier.size(15.dp),
                                 )
                                 Text(
                                     text = stringResource(R.string.deposit),
@@ -466,8 +466,8 @@ fun HomeScreen(
                                 Icon(
                                     imageVector = Icons.Rounded.ArrowDownward,
                                     contentDescription = null,
-                                    tint = CoralAlert,
-                                    modifier = Modifier.size(18.dp),
+                                    tint = Color(0xFFFFCCBC),
+                                    modifier = Modifier.size(15.dp),
                                 )
                                 Text(
                                     text = stringResource(R.string.withdrawal),
@@ -535,7 +535,7 @@ fun HomeScreen(
                         .clip(RoundedCornerShape(20.dp))
                         .background(
                             Brush.linearGradient(
-                                listOf(Color(0xFF1BB5E8), AzureBlue)
+                                listOf(Color(0xFFFFB300), Color(0xFFEF6C00))
                             )
                         )
                         .clickable { onTasksClick() }
@@ -555,8 +555,8 @@ fun HomeScreen(
                             .background(
                                 Brush.horizontalGradient(
                                     listOf(
-                                        Color(0xCC0C7EC9),
-                                        Color(0x550C7EC9),
+                                        Color(0xD9D84315),
+                                        Color(0x66EF6C00),
                                         Color.Transparent,
                                     )
                                 )
@@ -682,7 +682,7 @@ private fun QuickActionTile(
                     imageVector = icon,
                     contentDescription = label,
                     tint = EmeraldPrimary,
-                    modifier = Modifier.size(30.dp),
+                    modifier = Modifier.size(24.dp),
                 )
             }
             if (badgeText != null) {

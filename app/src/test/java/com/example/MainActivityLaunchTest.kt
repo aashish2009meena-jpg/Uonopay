@@ -33,19 +33,26 @@ class MainActivityLaunchTest {
             context.packageName,
         )
         assertTrue("google_app_id resource should be generated from google-services.json", googleAppIdRes != 0)
+        val webClientIdRes = context.resources.getIdentifier(
+            "default_web_client_id",
+            "string",
+            context.packageName,
+        )
+        assertTrue("default_web_client_id should be generated for Google Sign-In", webClientIdRes != 0)
+        assertTrue("default_web_client_id should not be blank", context.getString(webClientIdRes).isNotBlank())
         assertNotNull("FirebaseApp should initialize cleanly", FirebaseApp.initializeApp(context))
 
         composeRule.waitForIdle()
         composeRule.onNodeWithText("UONO PAY").assertIsDisplayed()
-        composeRule.onNodeWithTag("auth_mobile_input").assertIsDisplayed()
+        composeRule.onNodeWithTag("auth_gmail_input").assertIsDisplayed()
         composeRule.onNodeWithTag("auth_password_input").assertIsDisplayed()
         composeRule.onNodeWithTag("auth_forgot_password_button").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("auth_submit_button").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("auth_google_button").performScrollTo().assertIsDisplayed()
 
-        composeRule.onNodeWithTag("auth_forgot_password_button").performClick()
+        composeRule.onNodeWithTag("auth_forgot_password_button").performScrollTo().performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("forgot_pin_input").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("forgot_new_password_input").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("forgot_gmail_input").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("forgot_submit_button").performScrollTo().assertIsDisplayed()
     }
 }

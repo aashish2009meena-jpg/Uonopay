@@ -19,7 +19,7 @@ data class WalletProfile(
     val todayDeposit: Double = 0.0,
     val todayCommission: Double = 0.0,
     val usdtRate: Double = 111.0,
-    val commissionRatePercent: Double = 5.20,
+    val commissionRatePercent: Double = 10.0,
     val inProcessAmount: Double = 0.0,
     val inProcessOrders: Int = 0,
     val integralPoints: Int = 0,

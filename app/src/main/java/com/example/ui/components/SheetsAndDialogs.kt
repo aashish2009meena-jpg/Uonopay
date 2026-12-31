@@ -211,10 +211,10 @@ fun AddPaymentToolDialog(
                             Surface(
                                 onClick = { selectedProvider = p },
                                 shape = RoundedCornerShape(14.dp),
-                                color = if (isSelected) EmeraldSoftBg else Color(0xFFF6F8F7),
+                                color = if (isSelected) EmeraldSoftBg else Color(0xFFFFFBF2),
                                 border = androidx.compose.foundation.BorderStroke(
                                     width = if (isSelected) 2.dp else 1.dp,
-                                    color = if (isSelected) EmeraldPrimary else Color(0xFFDCE4E0),
+                                    color = if (isSelected) EmeraldPrimary else EmeraldBorder,
                                 ),
                                 modifier = Modifier
                                     .weight(1f)
@@ -939,7 +939,7 @@ fun SupportTutorialDialog(
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
                                         contentDescription = null,
-                                        modifier = Modifier.size(16.dp),
+                                        modifier = Modifier.size(14.dp),
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
@@ -961,7 +961,7 @@ fun SupportTutorialDialog(
                                     Icon(
                                         imageVector = Icons.Outlined.ContentCopy,
                                         contentDescription = null,
-                                        modifier = Modifier.size(16.dp),
+                                        modifier = Modifier.size(14.dp),
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(

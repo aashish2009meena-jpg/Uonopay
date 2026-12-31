@@ -137,7 +137,7 @@ fun MyAssetScreen(
                             value = formatInr(profile.totalCommission, 2),
                             icon = Icons.Rounded.Autorenew,
                             iconBg = GoldSoft,
-                            iconTint = Color(0xFFD9A61A),
+                            iconTint = EmeraldPrimary,
                             modifier = Modifier.weight(1f),
                         )
                         Spacer(modifier = Modifier.weight(1f))
@@ -278,7 +278,7 @@ private fun AssetMiniCard(
                 imageVector = icon,
                 contentDescription = null,
                 tint = iconTint,
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier.size(18.dp),
             )
         }
         Column(modifier = Modifier.weight(1f)) {
@@ -334,7 +334,7 @@ private fun MenuGridTile(
                     imageVector = icon,
                     contentDescription = label,
                     tint = EmeraldPrimary,
-                    modifier = Modifier.size(28.dp),
+                    modifier = Modifier.size(22.dp),
                 )
             }
             if (showDot) {

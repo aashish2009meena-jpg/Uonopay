@@ -208,7 +208,7 @@ fun StatisticsScreen(
                                     imageVector = Icons.Rounded.Refresh,
                                     contentDescription = "Refresh rate",
                                     tint = EmeraldPrimary,
-                                    modifier = Modifier.size(18.dp),
+                                    modifier = Modifier.size(15.dp),
                                 )
                             }
                         }
@@ -353,7 +353,7 @@ private fun StatIconTile(
                     imageVector = icon,
                     contentDescription = null,
                     tint = iconTint,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(15.dp),
                 )
             }
             Text(
@@ -407,7 +407,7 @@ private fun MiniProcessTile(
                     imageVector = Icons.Rounded.Schedule,
                     contentDescription = null,
                     tint = EmeraldPrimary,
-                    modifier = Modifier.size(14.dp),
+                    modifier = Modifier.size(12.dp),
                 )
             }
             Text(

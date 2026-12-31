@@ -72,6 +72,8 @@ import com.example.ui.components.GeometricEmeraldCard
 import com.example.ui.components.WalletProviderLogo
 import com.example.ui.components.formatNumber
 import com.example.ui.components.softScreenMintBrush
+import com.example.ui.theme.CoralAlert
+import com.example.ui.theme.CoralSoft
 import com.example.ui.theme.EmeraldBorder
 import com.example.ui.theme.EmeraldDark
 import com.example.ui.theme.EmeraldPrimary
@@ -231,7 +233,7 @@ fun ChooseWalletScreen(
                         imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
                         contentDescription = "Back",
                         tint = EmeraldPrimary,
-                        modifier = Modifier.size(30.dp),
+                        modifier = Modifier.size(24.dp),
                     )
                 }
 
@@ -306,21 +308,21 @@ fun ChooseWalletScreen(
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                                     fontSize = 17.sp,
                                 ),
-                                color = if (isAdded) MaterialTheme.colorScheme.onBackground else Color(0xFFA0ABA6),
+                                color = if (isAdded) MaterialTheme.colorScheme.onBackground else Color(0xFFB5A287),
                             )
                             Text(
                                 text = if (isAdded) "Added & ready" else "Not added in Payment Tool",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = if (isAdded) EmeraldPrimary else Color(0xFFABAFAF),
+                                color = if (isAdded) EmeraldPrimary else Color(0xFFBCAA92),
                             )
                         }
                         Box(
                             modifier = Modifier
-                                .size(26.dp)
+                                .size(24.dp)
                                 .clip(CircleShape)
                                 .border(
                                     width = 2.dp,
-                                    color = if (isSelected) EmeraldPrimary else Color(0xFFCFD8D4),
+                                    color = if (isSelected) EmeraldPrimary else EmeraldBorder,
                                     shape = CircleShape,
                                 )
                                 .background(if (isSelected) EmeraldPrimary else Color.Transparent),
@@ -331,7 +333,7 @@ fun ChooseWalletScreen(
                                     imageVector = Icons.Rounded.Check,
                                     contentDescription = "Selected",
                                     tint = Color.White,
-                                    modifier = Modifier.size(16.dp),
+                                    modifier = Modifier.size(13.dp),
                                 )
                             }
                         }
@@ -522,7 +524,7 @@ fun PaymentTasksScreen(
                                         imageVector = Icons.Outlined.Info,
                                         contentDescription = null,
                                         tint = EmeraldPrimary,
-                                        modifier = Modifier.size(20.dp),
+                                        modifier = Modifier.size(17.dp),
                                     )
                                     Text(
                                         text = "Tips:",
@@ -531,12 +533,12 @@ fun PaymentTasksScreen(
                                     )
                                 }
                                 Text(
-                                    text = "① Last 4 digits of Account & IFSC are shown as XXXX for safety. Tap the Copy icon next to them to copy the full real details, or tap [Go to payment].",
+                                    text = "1. Tap Copy next to Account or IFSC for full details, or tap Go to payment.",
                                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, lineHeight = 18.sp),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                                 Text(
-                                    text = "② After payment, tap [Click here after payment] or [Lock order] to upload receipt & UTR.",
+                                    text = "2. After paying, tap Lock order to upload screenshot & UTR.",
                                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, lineHeight = 18.sp),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -724,7 +726,7 @@ fun LockedOrderScreen(
                                         imageVector = Icons.Rounded.Add,
                                         contentDescription = "Upload remittance receipt",
                                         tint = Color.White,
-                                        modifier = Modifier.size(24.dp),
+                                        modifier = Modifier.size(20.dp),
                                     )
                                 }
                             }
@@ -791,7 +793,7 @@ fun LockedOrderScreen(
                         }
 
                         Text(
-                            text = "₹${formatNumber(order.amount, 2)} + ₹${formatNumber(order.reward, 2)} (5.2% reward) credits automatically in 2 min.",
+                            text = "₹${formatNumber(order.amount, 2)} + ₹${formatNumber(order.reward, 2)} (10% reward) credits automatically in 2 min.",
                             style = MaterialTheme.typography.bodySmall,
                             color = EmeraldPrimary,
                         )
@@ -906,7 +908,7 @@ private fun PaymentTasksTopBar(onBack: () -> Unit) {
                     imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
                     contentDescription = "Back",
                     tint = EmeraldPrimary,
-                    modifier = Modifier.size(30.dp),
+                    modifier = Modifier.size(24.dp),
                 )
             }
             Text(
@@ -957,12 +959,12 @@ private fun OrderSummaryHeaderCard(
                 Spacer(modifier = Modifier.width(8.dp))
                 Surface(
                     shape = RoundedCornerShape(50.dp),
-                    color = if (countdownSeconds < 60) Color(0xFFFFECE8) else EmeraldSoftBg,
+                    color = if (countdownSeconds < 60) CoralSoft else EmeraldSoftBg,
                 ) {
                     Text(
                         text = "Countdown: ${formatCountdown(countdownSeconds)}",
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        color = if (countdownSeconds < 60) Color(0xFFEB573D) else EmeraldPrimary,
+                        color = if (countdownSeconds < 60) CoralAlert else EmeraldPrimary,
                         maxLines = 1,
                         softWrap = false,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -1023,7 +1025,7 @@ private fun PaymentStepperHeader(systemCheckActive: Boolean) {
                     fontWeight = if (systemCheckActive) FontWeight.Bold else FontWeight.Medium,
                     fontSize = 14.sp,
                 ),
-                color = if (systemCheckActive) EmeraldPrimary else Color(0xFF7C8481),
+                color = if (systemCheckActive) EmeraldPrimary else Color(0xFF99794E),
             )
         }
 
@@ -1044,7 +1046,7 @@ private fun PaymentStepperHeader(systemCheckActive: Boolean) {
                     imageVector = Icons.Rounded.Check,
                     contentDescription = null,
                     tint = Color.White,
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(13.dp),
                 )
             }
             Box(
@@ -1065,7 +1067,7 @@ private fun PaymentStepperHeader(systemCheckActive: Boolean) {
                     imageVector = Icons.Rounded.Check,
                     contentDescription = null,
                     tint = if (systemCheckActive) Color.White else EmeraldPrimary,
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(13.dp),
                 )
             }
         }
@@ -1146,7 +1148,7 @@ private fun BeneficiaryFieldRow(
                         imageVector = if (justCopied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
                         contentDescription = if (justCopied) "$label copied" else "Copy $label",
                         tint = EmeraldPrimary,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(15.dp),
                     )
                 }
             }

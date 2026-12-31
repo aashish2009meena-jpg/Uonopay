@@ -38,16 +38,16 @@ private val LightColorScheme = lightColorScheme(
 
 private val DarkColorScheme = darkColorScheme(
     primary = EmeraldBright,
-    onPrimary = Color(0xFF042617),
-    primaryContainer = Color(0xFF0B462D),
-    onPrimaryContainer = Color(0xFF9BF3C8),
+    onPrimary = Color(0xFF331800),
+    primaryContainer = Color(0xFF5C2D00),
+    onPrimaryContainer = Color(0xFFFFE0A6),
     secondary = GoldAction,
     onSecondary = OnGold,
-    secondaryContainer = Color(0xFF473A08),
+    secondaryContainer = Color(0xFF4F3800),
     onSecondaryContainer = GoldSoft,
     tertiary = MarketOrange,
     onTertiary = Color.White,
-    tertiaryContainer = Color(0xFF4B1F0A),
+    tertiaryContainer = Color(0xFF592000),
     onTertiaryContainer = MarketOrangeSoft,
     error = CoralAlert,
     onError = Color.White,
@@ -59,7 +59,7 @@ private val DarkColorScheme = darkColorScheme(
     onSurface = DarkTextPrimary,
     surfaceVariant = DarkSurfaceVariant,
     onSurfaceVariant = DarkTextSecondary,
-    outline = Color(0xFF2B3D35),
+    outline = Color(0xFF523C1E),
 )
 
 val AppShapes = Shapes(

@@ -76,7 +76,7 @@ fun WalletProviderLogo(
             modifier = modifier
                 .size(size)
                 .clip(RoundedCornerShape(corner))
-                .background(Color(0xFF069C5E)),
+                .background(Color(0xFFEF6C00)),
             contentAlignment = Alignment.Center,
         ) {
             Text(

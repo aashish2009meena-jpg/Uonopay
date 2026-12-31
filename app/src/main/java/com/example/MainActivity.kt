@@ -187,9 +187,9 @@ private fun initFirebaseSafely(context: Context): FirebaseInitResult {
                 } else {
                     return FirebaseInitResult(
                         errorMessage = if (googleAppIdRes == 0) {
-                            "google-services.json was not included when this APK was built. Add app/google-services.json on GitHub and rebuild the APK."
+                            "App configuration is missing. Please reinstall the latest build."
                         } else {
-                            "Firebase configuration (google-services.json) is invalid in this APK build."
+                            "App configuration error. Please retry."
                         },
                     )
                 }
@@ -730,13 +730,13 @@ private fun PulsePaySignedInApp(
                     )
                     if (showSlowOptions) {
                         Text(
-                            text = "Taking longer than usual. Check your internet connection or database rules.",
+                            text = "Taking longer than usual. Check your internet connection.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
                         )
                         TextButton(onClick = { vm.retryLoad() }) {
-                            Text("Retry Connection")
+                            Text("Retry")
                         }
                         TextButton(onClick = onSignOut) {
                             Text("Back to Login")
@@ -1143,7 +1143,7 @@ private fun PulsePaySignedInApp(
             onDismissRequest = { activeModal = ActiveModal.NONE },
             title = { Text("Add Wallet First", fontWeight = FontWeight.Bold) },
             text = {
-                Text("Please add at least 1 wallet (PhonePe, MobiKwik, Paytm, Navi, Google Pay, or Paytm Business — max ${PulsePayRepository.MAX_WALLETS}) before taking an order.")
+                Text("Link a UPI wallet before taking an order.")
             },
             confirmButton = {
                 Button(

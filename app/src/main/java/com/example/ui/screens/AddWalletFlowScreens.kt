@@ -162,7 +162,7 @@ fun ChooseAddWalletProviderScreen(
                                 .clip(CircleShape)
                                 .border(
                                     width = 2.dp,
-                                    color = if (isSelected) EmeraldPrimary else Color(0xFFD0D9D5),
+                                    color = if (isSelected) EmeraldPrimary else EmeraldBorder,
                                     shape = CircleShape,
                                 )
                                 .background(if (isSelected) EmeraldPrimary else Color.Transparent),
@@ -173,7 +173,7 @@ fun ChooseAddWalletProviderScreen(
                                     imageVector = Icons.Rounded.Check,
                                     contentDescription = "Selected",
                                     tint = Color.White,
-                                    modifier = Modifier.size(16.dp),
+                                    modifier = Modifier.size(13.dp),
                                 )
                             }
                         }
@@ -276,7 +276,7 @@ fun WalletPinGateScreen(
                             imageVector = Icons.Rounded.Shield,
                             contentDescription = null,
                             tint = EmeraldPrimary,
-                            modifier = Modifier.size(30.dp),
+                            modifier = Modifier.size(24.dp),
                         )
                     }
 
@@ -319,7 +319,7 @@ fun WalletPinGateScreen(
                             shape = RoundedCornerShape(14.dp),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = EmeraldPrimary,
-                                unfocusedBorderColor = Color(0xFFD5E1DC),
+                                unfocusedBorderColor = EmeraldBorder,
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -349,7 +349,7 @@ fun WalletPinGateScreen(
                         shape = RoundedCornerShape(14.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = EmeraldPrimary,
-                            unfocusedBorderColor = Color(0xFFD5E1DC),
+                            unfocusedBorderColor = EmeraldBorder,
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -372,7 +372,7 @@ fun WalletPinGateScreen(
                             shape = RoundedCornerShape(14.dp),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = EmeraldPrimary,
-                                unfocusedBorderColor = Color(0xFFD5E1DC),
+                                unfocusedBorderColor = EmeraldBorder,
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -555,7 +555,7 @@ fun WalletMobileNumberScreen(
                         shape = RoundedCornerShape(14.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = EmeraldPrimary,
-                            unfocusedBorderColor = Color(0xFFD5E1DC),
+                            unfocusedBorderColor = EmeraldBorder,
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -664,7 +664,7 @@ fun WalletNameUpiScreen(
                         shape = RoundedCornerShape(14.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = EmeraldPrimary,
-                            unfocusedBorderColor = Color(0xFFD5E1DC),
+                            unfocusedBorderColor = EmeraldBorder,
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -681,7 +681,7 @@ fun WalletNameUpiScreen(
                         shape = RoundedCornerShape(14.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = EmeraldPrimary,
-                            unfocusedBorderColor = Color(0xFFD5E1DC),
+                            unfocusedBorderColor = EmeraldBorder,
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -739,7 +739,7 @@ private fun FlowTopBar(
                     imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
                     contentDescription = "Back",
                     tint = EmeraldPrimary,
-                    modifier = Modifier.size(30.dp),
+                    modifier = Modifier.size(24.dp),
                 )
             }
 

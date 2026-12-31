@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,23 +17,24 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.GroupAdd
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.PhoneAndroid
-import androidx.compose.material.icons.outlined.Shield
-import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -48,13 +50,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.ui.auth.MobileAuthHelper
 import com.example.ui.components.GeometricEmeraldCard
 import com.example.ui.components.softScreenMintBrush
@@ -74,23 +80,23 @@ fun AuthScreen(
     auth: FirebaseAuth? = null,
     database: FirebaseDatabase? = null,
 ) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var isRegisterMode by remember { mutableStateOf(false) }
     var isForgotMode by remember { mutableStateOf(false) }
-    var mobile by remember { mutableStateOf("") }
+    var gmail by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var referralCode by remember { mutableStateOf("") }
-    var walletPin by remember { mutableStateOf("") }
-    var newPassword by remember { mutableStateOf("") }
-    var confirmPassword by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
-    var newPasswordVisible by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(false) }
+    var isGoogleLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var successMessage by remember { mutableStateOf<String?>(null) }
 
+    val busy = isLoading || isGoogleLoading
+
     if (isForgotMode) {
-        BackHandler(enabled = !isLoading) {
+        BackHandler(enabled = !busy) {
             isForgotMode = false
             errorMessage = null
         }
@@ -108,13 +114,13 @@ fun AuthScreen(
                 .widthIn(max = 520.dp)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp, vertical = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+                .padding(horizontal = 18.dp, vertical = 22.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             GeometricEmeraldCard(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(176.dp),
+                    .height(172.dp),
                 cornerRadius = 24,
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
@@ -124,32 +130,30 @@ fun AuthScreen(
                             .padding(horizontal = 22.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(50.dp)
-                                .clip(RoundedCornerShape(15.dp))
-                                .background(Color.White.copy(alpha = 0.22f)),
-                            contentAlignment = Alignment.Center,
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
+                            modifier = Modifier.size(46.dp),
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.AccountBalanceWallet,
+                            Image(
+                                painter = painterResource(id = R.drawable.ic_launcher_fg_uonopay),
                                 contentDescription = "UONO PAY logo",
-                                tint = Color.White,
-                                modifier = Modifier.size(28.dp),
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
                             )
                         }
                         Text(
                             text = "UONO PAY",
                             style = MaterialTheme.typography.displayMedium.copy(
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 32.sp,
+                                fontSize = 30.sp,
                             ),
                             color = Color.White,
                         )
                         Text(
-                            text = "Login with mobile number & password to enter Home",
+                            text = "Sign in to continue",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White.copy(alpha = 0.92f),
+                            color = Color.White.copy(alpha = 0.94f),
                         )
                     }
                 }
@@ -158,7 +162,7 @@ fun AuthScreen(
             Surface(
                 shape = RoundedCornerShape(24.dp),
                 color = Color.White,
-                border = BorderStroke(1.dp, EmeraldBorder.copy(alpha = 0.85f)),
+                border = BorderStroke(1.dp, EmeraldBorder.copy(alpha = 0.9f)),
                 shadowElevation = 2.dp,
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -174,34 +178,35 @@ fun AuthScreen(
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             Text(
-                                text = "Forgot Password",
+                                text = "Reset Password",
                                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                                 color = EmeraldPrimary,
                             )
                             Text(
-                                text = "Verify your 4-digit Wallet PIN to set a new login password.",
+                                text = "Enter your email to get a reset link.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
 
                         OutlinedTextField(
-                            value = mobile,
+                            value = gmail,
                             onValueChange = {
-                                if (it.length <= 10) mobile = it.filter(Char::isDigit)
+                                gmail = it.trim().take(80)
                                 errorMessage = null
+                                successMessage = null
                             },
-                            label = { Text("Registered Mobile Number") },
-                            placeholder = { Text("10-digit mobile number") },
-                            prefix = { Text("+91 ", fontWeight = FontWeight.SemiBold) },
+                            label = { Text("Email") },
+                            placeholder = { Text("Enter email") },
                             leadingIcon = {
                                 Icon(
-                                    imageVector = Icons.Outlined.PhoneAndroid,
+                                    imageVector = Icons.Outlined.Email,
                                     contentDescription = null,
                                     tint = EmeraldPrimary,
+                                    modifier = Modifier.size(19.dp),
                                 )
                             },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                             singleLine = true,
                             shape = RoundedCornerShape(14.dp),
                             colors = OutlinedTextFieldDefaults.colors(
@@ -210,100 +215,7 @@ fun AuthScreen(
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testTag("forgot_mobile_input"),
-                        )
-
-                        OutlinedTextField(
-                            value = walletPin,
-                            onValueChange = {
-                                if (it.length <= 4) walletPin = it.filter(Char::isDigit)
-                                errorMessage = null
-                            },
-                            label = { Text("4-digit Wallet PIN") },
-                            placeholder = { Text("Enter your Wallet PIN") },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Outlined.Shield,
-                                    contentDescription = null,
-                                    tint = EmeraldPrimary,
-                                )
-                            },
-                            visualTransformation = PasswordVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                            singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = EmeraldPrimary,
-                                unfocusedBorderColor = EmeraldBorder,
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("forgot_pin_input"),
-                        )
-
-                        OutlinedTextField(
-                            value = newPassword,
-                            onValueChange = {
-                                newPassword = it.take(32)
-                                errorMessage = null
-                            },
-                            label = { Text("New Password") },
-                            placeholder = { Text("Minimum 6 characters") },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Outlined.Lock,
-                                    contentDescription = null,
-                                    tint = EmeraldPrimary,
-                                )
-                            },
-                            trailingIcon = {
-                                IconButton(onClick = { newPasswordVisible = !newPasswordVisible }) {
-                                    Icon(
-                                        imageVector = if (newPasswordVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                                        contentDescription = if (newPasswordVisible) "Hide password" else "Show password",
-                                        tint = EmeraldPrimary,
-                                    )
-                                }
-                            },
-                            visualTransformation = if (newPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                            singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = EmeraldPrimary,
-                                unfocusedBorderColor = EmeraldBorder,
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("forgot_new_password_input"),
-                        )
-
-                        OutlinedTextField(
-                            value = confirmPassword,
-                            onValueChange = {
-                                confirmPassword = it.take(32)
-                                errorMessage = null
-                            },
-                            label = { Text("Confirm New Password") },
-                            placeholder = { Text("Re-enter new password") },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Outlined.Lock,
-                                    contentDescription = null,
-                                    tint = EmeraldPrimary,
-                                )
-                            },
-                            visualTransformation = if (newPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                            singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = EmeraldPrimary,
-                                unfocusedBorderColor = EmeraldBorder,
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("forgot_confirm_password_input"),
+                                .testTag("forgot_gmail_input"),
                         )
 
                         val forgotError = errorMessage
@@ -322,22 +234,26 @@ fun AuthScreen(
                             }
                         }
 
+                        val forgotSuccess = successMessage
+                        if (!forgotSuccess.isNullOrBlank()) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = EmeraldSoftBg,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    text = forgotSuccess,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = EmeraldPrimary,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                )
+                            }
+                        }
+
                         Button(
                             onClick = {
-                                if (!MobileAuthHelper.isValidMobile(mobile)) {
-                                    errorMessage = "Enter a valid 10-digit mobile number."
-                                    return@Button
-                                }
-                                if (walletPin.length != 4) {
-                                    errorMessage = "Enter your 4-digit Wallet PIN."
-                                    return@Button
-                                }
-                                if (newPassword.length < 6) {
-                                    errorMessage = "New password must be at least 6 characters."
-                                    return@Button
-                                }
-                                if (newPassword != confirmPassword) {
-                                    errorMessage = "Passwords do not match."
+                                if (!MobileAuthHelper.isValidGmail(gmail)) {
+                                    errorMessage = "Enter a valid Gmail address."
                                     return@Button
                                 }
                                 errorMessage = null
@@ -345,47 +261,23 @@ fun AuthScreen(
                                 isLoading = true
                                 scope.launch {
                                     val result = try {
-                                        when {
-                                            auth != null && database != null ->
-                                                MobileAuthHelper.resetPasswordWithWalletPin(
-                                                    mobile = mobile,
-                                                    walletPin = walletPin,
-                                                    newPassword = newPassword,
-                                                    auth = auth,
-                                                    database = database,
-                                                )
-                                            auth != null ->
-                                                MobileAuthHelper.resetPasswordWithWalletPin(
-                                                    mobile = mobile,
-                                                    walletPin = walletPin,
-                                                    newPassword = newPassword,
-                                                    auth = auth,
-                                                )
-                                            else ->
-                                                MobileAuthHelper.resetPasswordWithWalletPin(
-                                                    mobile = mobile,
-                                                    walletPin = walletPin,
-                                                    newPassword = newPassword,
-                                                )
+                                        if (auth != null) {
+                                            MobileAuthHelper.sendGmailResetLink(gmail, auth)
+                                        } else {
+                                            MobileAuthHelper.sendGmailResetLink(gmail)
                                         }
                                     } catch (e: Exception) {
                                         Result.failure(e)
                                     }
                                     isLoading = false
                                     result.onSuccess {
-                                        password = ""
-                                        walletPin = ""
-                                        newPassword = ""
-                                        confirmPassword = ""
-                                        isForgotMode = false
-                                        isRegisterMode = false
-                                        successMessage = "Password reset successful! Login with your new password."
+                                        successMessage = "Reset link sent to $gmail."
                                     }.onFailure { err ->
-                                        errorMessage = err.message ?: "Could not reset password."
+                                        errorMessage = err.message ?: "Could not send reset link."
                                     }
                                 }
                             },
-                            enabled = !isLoading,
+                            enabled = !busy,
                             shape = RoundedCornerShape(50.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = EmeraldPrimary,
@@ -393,23 +285,23 @@ fun AuthScreen(
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(54.dp)
+                                .height(52.dp)
                                 .testTag("forgot_submit_button"),
                         ) {
                             if (isLoading) {
                                 CircularProgressIndicator(
                                     color = Color.White,
                                     strokeWidth = 2.dp,
-                                    modifier = Modifier.size(22.dp),
+                                    modifier = Modifier.size(20.dp),
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
-                                Text("Updating password...", fontWeight = FontWeight.Bold)
+                                Text("Sending link...", fontWeight = FontWeight.Bold)
                             } else {
                                 Text(
-                                    text = "Set New Password",
+                                    text = "Send Reset Link",
                                     style = MaterialTheme.typography.titleMedium.copy(
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 17.sp,
+                                        fontSize = 16.sp,
                                     ),
                                 )
                             }
@@ -417,9 +309,10 @@ fun AuthScreen(
 
                         TextButton(
                             onClick = {
-                                if (!isLoading) {
+                                if (!busy) {
                                     isForgotMode = false
                                     errorMessage = null
+                                    successMessage = null
                                 }
                             },
                             modifier = Modifier
@@ -471,23 +364,23 @@ fun AuthScreen(
                         }
 
                         OutlinedTextField(
-                            value = mobile,
+                            value = gmail,
                             onValueChange = {
-                                if (it.length <= 10) mobile = it.filter(Char::isDigit)
+                                gmail = it.trim().take(80)
                                 errorMessage = null
                                 successMessage = null
                             },
-                            label = { Text("Mobile Number") },
-                            placeholder = { Text("10-digit mobile number") },
-                            prefix = { Text("+91 ", fontWeight = FontWeight.SemiBold) },
+                            label = { Text("Email") },
+                            placeholder = { Text("Enter email") },
                             leadingIcon = {
                                 Icon(
-                                    imageVector = Icons.Outlined.PhoneAndroid,
+                                    imageVector = Icons.Outlined.Email,
                                     contentDescription = null,
                                     tint = EmeraldPrimary,
+                                    modifier = Modifier.size(19.dp),
                                 )
                             },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                             singleLine = true,
                             shape = RoundedCornerShape(14.dp),
                             colors = OutlinedTextFieldDefaults.colors(
@@ -496,7 +389,7 @@ fun AuthScreen(
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testTag("auth_mobile_input"),
+                                .testTag("auth_gmail_input"),
                         )
 
                         OutlinedTextField(
@@ -513,6 +406,7 @@ fun AuthScreen(
                                     imageVector = Icons.Outlined.Lock,
                                     contentDescription = null,
                                     tint = EmeraldPrimary,
+                                    modifier = Modifier.size(19.dp),
                                 )
                             },
                             trailingIcon = {
@@ -521,6 +415,7 @@ fun AuthScreen(
                                         imageVector = if (passwordVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
                                         contentDescription = if (passwordVisible) "Hide password" else "Show password",
                                         tint = EmeraldPrimary,
+                                        modifier = Modifier.size(19.dp),
                                     )
                                 }
                             },
@@ -544,9 +439,6 @@ fun AuthScreen(
                                         isForgotMode = true
                                         errorMessage = null
                                         successMessage = null
-                                        walletPin = ""
-                                        newPassword = ""
-                                        confirmPassword = ""
                                     },
                                     modifier = Modifier
                                         .align(Alignment.CenterEnd)
@@ -577,6 +469,7 @@ fun AuthScreen(
                                         imageVector = Icons.Outlined.GroupAdd,
                                         contentDescription = null,
                                         tint = EmeraldPrimary,
+                                        modifier = Modifier.size(19.dp),
                                     )
                                 },
                                 singleLine = true,
@@ -625,8 +518,8 @@ fun AuthScreen(
 
                         Button(
                             onClick = {
-                                if (!MobileAuthHelper.isValidMobile(mobile)) {
-                                    errorMessage = "Enter a valid 10-digit mobile number."
+                                if (!MobileAuthHelper.isValidGmail(gmail)) {
+                                    errorMessage = "Enter a valid Gmail address."
                                     return@Button
                                 }
                                 if (password.length < 6) {
@@ -640,15 +533,15 @@ fun AuthScreen(
                                     val result = try {
                                         if (isRegisterMode) {
                                             if (auth != null) {
-                                                MobileAuthHelper.register(mobile, password, auth)
+                                                MobileAuthHelper.registerWithGmail(gmail, password, auth)
                                             } else {
-                                                MobileAuthHelper.register(mobile, password)
+                                                MobileAuthHelper.registerWithGmail(gmail, password)
                                             }
                                         } else {
                                             if (auth != null) {
-                                                MobileAuthHelper.login(mobile, password, auth)
+                                                MobileAuthHelper.loginWithGmail(gmail, password, auth)
                                             } else {
-                                                MobileAuthHelper.login(mobile, password)
+                                                MobileAuthHelper.loginWithGmail(gmail, password)
                                             }
                                         }
                                     } catch (e: Exception) {
@@ -656,13 +549,13 @@ fun AuthScreen(
                                     }
                                     isLoading = false
                                     result.onSuccess {
-                                        onAuthSuccess(mobile, if (isRegisterMode) referralCode else "")
+                                        onAuthSuccess(MobileAuthHelper.normalizeGmail(gmail), if (isRegisterMode) referralCode else "")
                                     }.onFailure { err ->
                                         errorMessage = err.message ?: "Authentication failed"
                                     }
                                 }
                             },
-                            enabled = !isLoading,
+                            enabled = !busy,
                             shape = RoundedCornerShape(50.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = EmeraldPrimary,
@@ -670,14 +563,14 @@ fun AuthScreen(
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(54.dp)
+                                .height(52.dp)
                                 .testTag("auth_submit_button"),
                         ) {
                             if (isLoading) {
                                 CircularProgressIndicator(
                                     color = Color.White,
                                     strokeWidth = 2.dp,
-                                    modifier = Modifier.size(22.dp),
+                                    modifier = Modifier.size(20.dp),
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Text(
@@ -686,24 +579,101 @@ fun AuthScreen(
                                 )
                             } else {
                                 Text(
-                                    text = if (isRegisterMode) "Create Account" else "Login to UONO PAY",
+                                    text = if (isRegisterMode) "Create Account" else "Sign In",
                                     style = MaterialTheme.typography.titleMedium.copy(
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 17.sp,
+                                        fontSize = 16.sp,
                                     ),
                                 )
                             }
                         }
 
-                        Text(
-                            text = if (isRegisterMode) {
-                                "Unique UID (user_<uid>) is generated automatically."
-                            } else {
-                                "Your balance, wallets, orders, and team sync live with Firebase."
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            HorizontalDivider(modifier = Modifier.weight(1f), color = EmeraldBorder)
+                            Text(
+                                text = "OR",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            HorizontalDivider(modifier = Modifier.weight(1f), color = EmeraldBorder)
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                errorMessage = null
+                                successMessage = null
+                                isGoogleLoading = true
+                                scope.launch {
+                                    val result = try {
+                                        if (auth != null) {
+                                            MobileAuthHelper.signInWithGoogleCredential(context, auth)
+                                        } else {
+                                            MobileAuthHelper.signInWithGoogleCredential(context)
+                                        }
+                                    } catch (e: Exception) {
+                                        Result.failure(e)
+                                    }
+                                    isGoogleLoading = false
+                                    result.onSuccess { (_, googleEmail) ->
+                                        onAuthSuccess(googleEmail, if (isRegisterMode) referralCode else "")
+                                    }.onFailure { err ->
+                                        errorMessage = err.message ?: "Google Sign-In failed."
+                                    }
+                                }
                             },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                            enabled = !busy,
+                            shape = RoundedCornerShape(50.dp),
+                            border = BorderStroke(1.2.dp, EmeraldBorder),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = Color.White,
+                                contentColor = MaterialTheme.colorScheme.onBackground,
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(50.dp)
+                                .testTag("auth_google_button"),
+                        ) {
+                            if (isGoogleLoading) {
+                                CircularProgressIndicator(
+                                    color = EmeraldPrimary,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text("Connecting Google...", fontWeight = FontWeight.SemiBold)
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .clip(CircleShape)
+                                        .background(EmeraldSoftBg),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = "G",
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            fontWeight = FontWeight.ExtraBold,
+                                            fontSize = 13.sp,
+                                        ),
+                                        color = EmeraldPrimary,
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text(
+                                    text = "Continue with Google",
+                                    style = MaterialTheme.typography.titleSmall.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 15.sp,
+                                    ),
+                                )
+                            }
+                        }
+
+                        // Clean footer without awkward explanatory copy
                     }
                 }
             }

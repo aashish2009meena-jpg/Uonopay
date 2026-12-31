@@ -13,7 +13,7 @@ android {
   compileSdk { version = release(37) { minorApiLevel = 0 } }
 
   defaultConfig {
-    applicationId = "com.aistudio.pulsepay.xkrmvq"
+    applicationId = "com.uonopay.app"
     minSdk = 24
     targetSdk = 37
     versionCode = 1
@@ -112,11 +112,11 @@ dependencies {
   implementation(libs.firebase.database)
   // implementation(libs.firebase.firestore)
 
-  // Firebase Auth (Mobile + Password mapped via Email/Password provider):
+  // Firebase Auth (Gmail-only Email/Password + Direct Google Sign-In):
   implementation(libs.firebase.auth)
-  // implementation(libs.androidx.credentials)
-  // implementation(libs.androidx.credentials.play.services)
-  // implementation(libs.googleid)
+  implementation(libs.androidx.credentials)
+  implementation(libs.androidx.credentials.play.services)
+  implementation(libs.googleid)
   // implementation(libs.firebase.appcheck.recaptcha)
   // implementation(libs.firebase.appcheck.debug)
   implementation(libs.kotlinx.coroutines.android)

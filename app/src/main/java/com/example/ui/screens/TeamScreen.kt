@@ -113,7 +113,7 @@ fun TeamScreen(
                     imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
                     contentDescription = "Back",
                     tint = EmeraldPrimary,
-                    modifier = Modifier.size(30.dp),
+                    modifier = Modifier.size(24.dp),
                 )
             }
             Text(
@@ -178,7 +178,7 @@ fun TeamScreen(
                                             imageVector = Icons.Rounded.ContentCopy,
                                             contentDescription = "Copy invite code",
                                             tint = EmeraldPrimary,
-                                            modifier = Modifier.size(16.dp),
+                                            modifier = Modifier.size(14.dp),
                                         )
                                         Text(
                                             text = "Copy",
@@ -198,7 +198,7 @@ fun TeamScreen(
                                         imageVector = Icons.Rounded.Share,
                                         contentDescription = "Share referral code",
                                         tint = OnGold,
-                                        modifier = Modifier.size(20.dp),
+                                        modifier = Modifier.size(17.dp),
                                     )
                                 }
                             }
@@ -341,7 +341,7 @@ fun TeamScreen(
                                     imageVector = Icons.Rounded.Group,
                                     contentDescription = null,
                                     tint = EmeraldPrimary,
-                                    modifier = Modifier.size(30.dp),
+                                    modifier = Modifier.size(24.dp),
                                 )
                             }
                             Text(
@@ -361,7 +361,7 @@ fun TeamScreen(
                                 border = BorderStroke(1.5.dp, EmeraldPrimary),
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = EmeraldPrimary),
                             ) {
-                                Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(14.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text("Share Invite Code", fontWeight = FontWeight.Bold)
                             }
@@ -394,7 +394,7 @@ fun TeamScreen(
                                     imageVector = Icons.Rounded.Person,
                                     contentDescription = null,
                                     tint = if (isLevelA) EmeraldPrimary else OnGold,
-                                    modifier = Modifier.size(24.dp),
+                                    modifier = Modifier.size(20.dp),
                                 )
                             }
                             Spacer(modifier = Modifier.width(12.dp))

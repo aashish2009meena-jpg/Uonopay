@@ -11,7 +11,7 @@
           ".read": "auth != null && auth.uid === $uid",
           "$walletId": {
             ".write": "auth != null && auth.uid === $uid",
-            ".validate": "!newData.exists() || (newData.hasChildren(['provider', 'mobileNumber', 'holderName', 'upiHandle']) && (newData.child('provider').val() === 'PhonePe' || newData.child('provider').val() === 'MobiKwik' || newData.child('provider').val() === 'Paytm'))"
+            ".validate": "!newData.exists() || (newData.hasChildren(['provider', 'mobileNumber', 'holderName', 'upiHandle']) && (newData.child('provider').val() === 'PhonePe' || newData.child('provider').val() === 'MobiKwik' || newData.child('provider').val() === 'Paytm' || newData.child('provider').val() === 'Navi' || newData.child('provider').val() === 'Google Pay' || newData.child('provider').val() === 'Paytm Business'))"
           }
         },
         "orders": {

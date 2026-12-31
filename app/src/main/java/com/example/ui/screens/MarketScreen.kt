@@ -254,7 +254,7 @@ fun MarketScreen(
                                 imageVector = if (showSearch) Icons.Rounded.Close else Icons.Rounded.FindInPage,
                                 contentDescription = stringResource(R.string.cd_search_orders),
                                 tint = Color.White,
-                                modifier = Modifier.size(26.dp),
+                                modifier = Modifier.size(21.dp),
                             )
                         }
                     }
@@ -362,7 +362,7 @@ fun MarketScreen(
                                         imageVector = Icons.Rounded.Refresh,
                                         contentDescription = stringResource(R.string.refresh),
                                         tint = Color.White,
-                                        modifier = Modifier.size(18.dp),
+                                        modifier = Modifier.size(15.dp),
                                     )
                                 }
                                 Text(
@@ -426,7 +426,7 @@ fun MarketScreen(
                                         imageVector = icon,
                                         contentDescription = null,
                                         tint = if (active) EmeraldPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(18.dp),
+                                        modifier = Modifier.size(15.dp),
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
@@ -465,7 +465,7 @@ fun MarketScreen(
                             color = EmeraldSoftBg,
                         ) {
                             Text(
-                                text = "5.2% Reward",
+                                text = "10% Reward",
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                 color = EmeraldPrimary,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
@@ -560,7 +560,7 @@ fun MarketScreen(
                                         imageVector = Icons.Rounded.History,
                                         contentDescription = null,
                                         tint = EmeraldPrimary.copy(alpha = 0.5f),
-                                        modifier = Modifier.size(48.dp),
+                                        modifier = Modifier.size(38.dp),
                                     )
                                     Text(
                                         text = if (orderHistory.isEmpty()) "No order history yet" else "No $historyStatusFilter orders",
@@ -943,7 +943,7 @@ private fun OrderHistoryCard(
                 }
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "Reward (5.2%)",
+                        text = "Reward (10%)",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1012,7 +1012,7 @@ private fun OrderHistoryCard(
                         Icon(
                             imageVector = Icons.Rounded.Lock,
                             contentDescription = null,
-                            modifier = Modifier.size(16.dp),
+                            modifier = Modifier.size(14.dp),
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
@@ -1036,7 +1036,7 @@ private fun OrderHistoryCard(
                         Icon(
                             imageVector = Icons.Rounded.Close,
                             contentDescription = null,
-                            modifier = Modifier.size(16.dp),
+                            modifier = Modifier.size(14.dp),
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(

@@ -113,15 +113,15 @@ fun PaymentToolScreen(
                         modifier = Modifier
                             .size(36.dp)
                             .clip(CircleShape)
-                            .background(if (canAddMore) EmeraldSoftBg else Color(0xFFE5ECE8))
+                            .background(if (canAddMore) EmeraldSoftBg else Color(0xFFF3ECE0))
                             .border(1.dp, if (canAddMore) EmeraldBorder else Color.Transparent, CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Add,
                             contentDescription = stringResource(R.string.cd_add_tool),
-                            tint = if (canAddMore) EmeraldPrimary else Color(0xFF9EB5A9),
-                            modifier = Modifier.size(22.dp),
+                            tint = if (canAddMore) EmeraldPrimary else Color(0xFFB8A07A),
+                            modifier = Modifier.size(18.dp),
                         )
                     }
                 }
@@ -158,7 +158,7 @@ fun PaymentToolScreen(
                                     imageVector = Icons.Rounded.AccountBalanceWallet,
                                     contentDescription = null,
                                     tint = EmeraldPrimary,
-                                    modifier = Modifier.size(34.dp),
+                                    modifier = Modifier.size(28.dp),
                                 )
                             }
                             Text(
@@ -167,7 +167,7 @@ fun PaymentToolScreen(
                                 color = MaterialTheme.colorScheme.onBackground,
                             )
                             Text(
-                                text = "Add at least 1 wallet (max ${PulsePayRepository.MAX_WALLETS}) from PhonePe, MobiKwik, Paytm, Navi, Google Pay, or Paytm Business before taking any orders.",
+                                text = "Link a UPI wallet (max ${PulsePayRepository.MAX_WALLETS}) before taking orders.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center,
@@ -256,7 +256,7 @@ fun PaymentToolScreen(
                                                             imageVector = Icons.Rounded.CheckCircle,
                                                             contentDescription = null,
                                                             tint = EmeraldPrimary,
-                                                            modifier = Modifier.size(13.dp),
+                                                            modifier = Modifier.size(11.dp),
                                                         )
                                                     }
                                                     Text(
@@ -307,7 +307,7 @@ fun PaymentToolScreen(
                                         onClick = { onRiskCheck(tool) },
                                         enabled = !isChecking,
                                         shape = RoundedCornerShape(50.dp),
-                                        color = Color(0xFF2E86E5).copy(alpha = 0.90f),
+                                        color = Color(0xFFEF6C00).copy(alpha = 0.92f),
                                         shadowElevation = 2.dp,
                                         modifier = Modifier
                                             .height(48.dp)
@@ -329,7 +329,7 @@ fun PaymentToolScreen(
                                                     imageVector = Icons.Rounded.TouchApp,
                                                     contentDescription = null,
                                                     tint = Color.White,
-                                                    modifier = Modifier.size(15.dp),
+                                                    modifier = Modifier.size(13.dp),
                                                 )
                                             }
                                             Text(
@@ -371,7 +371,7 @@ fun PaymentToolScreen(
                                             imageVector = Icons.Rounded.DeleteOutline,
                                             contentDescription = "Remove ${tool.provider}",
                                             tint = Color.White.copy(alpha = 0.85f),
-                                            modifier = Modifier.size(18.dp),
+                                            modifier = Modifier.size(15.dp),
                                         )
                                     }
                                 }
@@ -408,7 +408,7 @@ fun PaymentToolScreen(
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Text(
-                                    text = "Maximum 3 wallets added. Remove one to add another.",
+                                    text = "Maximum ${PulsePayRepository.MAX_WALLETS} wallets added. Remove one to add another.",
                                     style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
                                     color = EmeraldPrimary,
                                     textAlign = TextAlign.Center,
