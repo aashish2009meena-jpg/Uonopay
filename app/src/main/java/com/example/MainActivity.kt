@@ -55,9 +55,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -285,11 +287,12 @@ fun PulsePayRoot(
             modifier = Modifier.fillMaxSize(),
             containerColor = ScreenBgTopMint,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        ) { _ ->
+        ) { innerPadding ->
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(ScreenBgTopMint)
+                    .padding(innerPadding)
                     .windowInsetsPadding(WindowInsets.statusBars),
             ) {
                 AuthScreen(
@@ -521,14 +524,15 @@ private fun PulsePaySignedInApp(
         }
     }
 
+    val supportTelegramHandle = stringResource(R.string.support_telegram_handle)
+    val supportTelegramUrl = stringResource(R.string.support_telegram_url)
+
     val openTelegramSupport: () -> Unit = {
-        val handle = context.getString(R.string.support_telegram_handle)
-        val webUrl = context.getString(R.string.support_telegram_url)
-        val username = handle.removePrefix("@")
-        val tgDeepLink = Intent(Intent.ACTION_VIEW, Uri.parse("tg://resolve?domain=$username")).apply {
+        val username = supportTelegramHandle.removePrefix("@")
+        val tgDeepLink = Intent(Intent.ACTION_VIEW, "tg://resolve?domain=$username".toUri()).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        val webLink = Intent(Intent.ACTION_VIEW, Uri.parse(webUrl)).apply {
+        val webLink = Intent(Intent.ACTION_VIEW, supportTelegramUrl.toUri()).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         try {
@@ -537,7 +541,7 @@ private fun PulsePaySignedInApp(
             try {
                 context.startActivity(webLink)
             } catch (_: Exception) {
-                copyToClipboard("Support ID", handle)
+                copyToClipboard("Support ID", supportTelegramHandle)
                 activeModal = ActiveModal.SUPPORT
             }
         }
@@ -1181,19 +1185,17 @@ private fun PulsePaySignedInApp(
         ActiveModal.SUPPORT -> SupportTutorialDialog(
             isTutorial = false,
             onOpenSupportLink = {
-                val url = context.getString(R.string.support_telegram_url)
-                val handle = context.getString(R.string.support_telegram_handle)
                 try {
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                    val intent = Intent(Intent.ACTION_VIEW, supportTelegramUrl.toUri()).apply {
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     }
                     context.startActivity(intent)
                 } catch (_: Exception) {
-                    copyToClipboard("Support ID", handle)
+                    copyToClipboard("Support ID", supportTelegramHandle)
                 }
             },
             onCopySupportHandle = {
-                copyToClipboard("Support ID", context.getString(R.string.support_telegram_handle))
+                copyToClipboard("Support ID", supportTelegramHandle)
             },
             onDismiss = { activeModal = ActiveModal.NONE },
         )
@@ -1205,7 +1207,7 @@ private fun PulsePaySignedInApp(
             onDismissRequest = { activeModal = ActiveModal.NONE },
             title = { Text("Logout?", fontWeight = FontWeight.Bold) },
             text = {
-                Text("You can log back in anytime with your mobile number and password.")
+                Text("You can sign back in anytime with your email or Google account.")
             },
             confirmButton = {
                 Button(

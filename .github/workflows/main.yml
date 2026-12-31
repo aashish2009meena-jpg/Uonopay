@@ -82,6 +82,11 @@ jobs:
             ls -la app || true
             exit 1
           fi
+          if ! grep -q '"com.uonopay.app"' app/google-services.json; then
+            echo "ERROR: app/google-services.json does NOT contain package_name com.uonopay.app!"
+            echo "Replace app/google-services.json (or GOOGLE_SERVICES_JSON_B64 secret) with the new Firebase config for com.uonopay.app."
+            exit 1
+          fi
           if [ ! -f debug.keystore ]; then
             if [ -f debug.keystore.base64 ]; then
               base64 -d debug.keystore.base64 > debug.keystore
@@ -115,7 +120,11 @@ jobs:
             echo "ERROR: Built APK not found at $RAW_APK"
             exit 1
           fi
-          "$BT/zipalign" -f -P 16 4 "$RAW_APK" "$ALIGNED_APK"
+          if "$BT/zipalign" -h 2>&1 | grep -q -- "-P "; then
+            "$BT/zipalign" -f -P 16 4 "$RAW_APK" "$ALIGNED_APK"
+          else
+            "$BT/zipalign" -f 4 "$RAW_APK" "$ALIGNED_APK"
+          fi
           "$BT/apksigner" sign \
             --ks debug.keystore \
             --ks-pass pass:android \
